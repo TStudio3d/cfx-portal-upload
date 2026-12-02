@@ -1,12 +1,17 @@
 import * as core from '@actions/core'
 import puppeteer from 'puppeteer'
 import type { Browser, Page } from 'puppeteer'
-import FormData from 'form-data'
 import axios from 'axios'
 
 import { createReadStream, statSync } from 'fs'
 import { basename } from 'path'
-import { ReUploadResponse, SSOResponseBody } from './types.js'
+import {
+  BeginUploadResponse,
+  ReUploadResponse,
+  SSOResponseBody,
+  UploadedPart,
+  UploadPart
+} from './types.js'
 import {
   deleteIfExists,
   resolveAssetId,
@@ -48,12 +53,8 @@ export async function run(): Promise<void> {
     const deleteOlderVersions =
       core.getInput('deleteOlderVersions').toLowerCase() === 'true'
 
-    const chunkSize = parseInt(core.getInput('chunkSize'))
+    // chunkSize is no longer read: since 2026-12 the portal decides the part sizes.
     const maxRetries = parseInt(core.getInput('maxRetries'))
-
-    if (isNaN(chunkSize)) {
-      throw new Error('Invalid chunk size. Must be a number.')
-    }
 
     if (isNaN(maxRetries)) {
       throw new Error('Invalid max retries. Must be a number.')
@@ -99,7 +100,6 @@ export async function run(): Promise<void> {
     const uploadedVersionId = await uploadZip(
       zipPath,
       assetId,
-      chunkSize,
       cookies,
       beta,
       version,
@@ -595,37 +595,32 @@ async function getZipPath(
 }
 
 /**
- * Starts the re-upload process by uploading the asset in chunks.
+ * Starts the re-upload process by creating a new version of the asset.
+ *
+ * Since 2026-12 the portal no longer takes chunk fields here: it creates the
+ * version, and the file itself goes up in parts afterwards (see uploadZip).
  * @param zipPath
  * @param assetId
- * @param chunkSize
  * @param cookies
  * @param beta
  * @param version
  * @param changelog
- * @returns {Promise<[number, number]>} Resolves when the re-upload process is initiated successfully.
+ * @returns {Promise<[number, number]>} Resolves with the asset ID and the new version ID.
  * @throws If the re-upload fails due to errors in the response.
  */
 async function startReupload(
   zipPath: string,
   assetId: string,
-  chunkSize: number,
   cookies: string,
   beta: boolean,
   version: string,
   changelog: string
 ): Promise<[number, number]> {
-  const stats = statSync(zipPath)
-  const totalSize = stats.size
   const originalFileName = basename(zipPath)
-  const chunkCount = Math.ceil(totalSize / chunkSize)
 
   core.info('Starting upload ...')
 
-  core.debug(`Total size: ${totalSize}`)
   core.debug(`Original file name: ${originalFileName}`)
-  core.debug(`Chunk size: ${chunkSize}`)
-  core.debug(`Chunk count: ${chunkCount}`)
   core.debug(`Beta: ${beta}`)
   core.debug(`Version: ${version}`)
   core.debug(`Changelog: ${changelog}`)
@@ -633,12 +628,8 @@ async function startReupload(
   const reUploadResponse = await axios.post<ReUploadResponse>(
     getUrl('REUPLOAD', { id: assetId }),
     {
-      chunk_count: chunkCount,
-      chunk_size: chunkSize,
       name: originalFileName,
       original_file_name: originalFileName,
-      total_size: totalSize,
-
       release_candidate: beta,
       version: version,
       changelog: changelog
@@ -650,7 +641,7 @@ async function startReupload(
     }
   )
 
-  if (reUploadResponse.data.errors !== null) {
+  if (reUploadResponse.data.errors) {
     core.debug(JSON.stringify(reUploadResponse.data.errors))
     throw new Error(
       'Failed to re-upload file. See debug logs for more information.'
@@ -661,22 +652,23 @@ async function startReupload(
 }
 
 /**
- * Uploads a zip file in chunks to the specified asset.
+ * Uploads a zip file to the specified asset with the portal's multipart flow
+ * (the same one portal.cfx.re uses in the browser): the portal decides how the
+ * file is split and hands back a presigned storage URL per part; every part is
+ * PUT there, and the collected ETags finalize the upload.
  * @param zipPath
  * @param assetId
- * @param chunkSize.
  * @param cookies
  * @param beta
  * @param version
  * @param changelog
- * @param maxRetries Attempts per chunk before the upload is abandoned.
+ * @param maxRetries Attempts per part before the upload is abandoned.
  * @returns {Promise<number>} Resolves with the uploaded version ID when the upload is complete.
  * @throws If the upload fails at any stage.
  */
 async function uploadZip(
   zipPath: string,
   assetId: string,
-  chunkSize: number,
   cookies: string,
   beta: boolean,
   version: string,
@@ -686,97 +678,99 @@ async function uploadZip(
   const [assetIdReupload, versionId] = await startReupload(
     zipPath,
     assetId,
-    chunkSize,
     cookies,
     beta,
     version,
     changelog
   )
 
-  let chunkIndex = 0
+  const size = statSync(zipPath).size
+  core.debug(`Total size: ${size}`)
 
-  const stats = statSync(zipPath)
-  const totalSize = stats.size
-  const chunkCount = Math.ceil(totalSize / chunkSize)
+  const beginResponse = await axios.post<BeginUploadResponse>(
+    getUrl('BEGIN_UPLOAD', { id: assetIdReupload, version_id: versionId }),
+    { size },
+    {
+      headers: {
+        Cookie: cookies
+      }
+    }
+  )
 
-  const stream = createReadStream(zipPath, { highWaterMark: chunkSize })
-  const chunkUrl = getUrl('UPLOAD_CHUNK', {
-    id: assetIdReupload,
-    version_id: versionId
-  })
+  const { parts } = beginResponse.data
 
-  for await (const chunk of stream) {
-    await postChunkWithRetry(
-      chunkUrl,
-      chunk as Buffer,
-      chunkIndex,
-      cookies,
-      maxRetries
-    )
+  if (!Array.isArray(parts)) {
+    throw new Error('The portal returned no upload parts for this version.')
+  }
+  const uploadedParts: UploadedPart[] = []
 
-    core.info(`Uploaded chunk ${chunkIndex + 1}/${chunkCount}`)
+  // One after another, like the portal frontend does.
+  for (const part of parts) {
+    uploadedParts.push(await putPartWithRetry(zipPath, part, maxRetries))
 
-    chunkIndex++
+    core.info(`Uploaded part ${uploadedParts.length}/${parts.length}`)
   }
 
-  await completeUpload(assetIdReupload, versionId, cookies)
+  await finalizeUpload(assetIdReupload, versionId, uploadedParts, cookies)
 
   return versionId
 }
 
 /**
- * POSTs a single chunk, retrying the portal's transient failures.
+ * PUTs one part of the zip to its presigned URL, retrying transient failures.
  *
- * The chunk POST used to be a bare `await`, so one bad response anywhere in the
- * sequence failed the whole release. That is not hypothetical: tstudio_cveh_police_1
- * v1.0.20 died on chunk 250 of 305 with a 504 "stream timeout", throwing away four
- * minutes of a ~610 MiB upload because the portal hiccuped once.
+ * The URL points at the storage backend, not the portal, so the portal cookies
+ * are not sent, and the part goes up without a Content-Type (the frontend PUTs a
+ * bare Blob slice). byte_range_end is exclusive: the frontend cuts each part with
+ * File.slice(byte_range_start, byte_range_end).
  *
- * Retrying a chunk is safe: `chunk_id` is explicit in the body, so re-POSTing the
- * same id refills that slot rather than appending a duplicate. That also makes a
- * timed-out-but-actually-delivered chunk harmless to send again.
- *
- * Only transient failures are retried. A 4xx other than 429 means the portal
- * rejected the request itself — an expired session, a wrong version id — and no
- * number of retries will change its mind.
- * @param url The UPLOAD_CHUNK endpoint, already resolved for this version.
- * @param chunk The chunk bytes.
- * @param chunkId Zero-based index of this chunk.
- * @param cookies The authentication cookies.
+ * Retrying is safe: a PUT to the same presigned URL replaces that part. Only
+ * transient failures are retried (5xx, 429, network); any other 4xx means the
+ * request itself is wrong, e.g. an expired URL, and repeating it changes nothing.
+ * A tstudio_gasstations upload on 2026-12-02 saw a single 503 on a part.
+ * @param zipPath
+ * @param part
  * @param maxRetries Attempts to make before giving up.
+ * @returns {Promise<UploadedPart>} Resolves with the part number and its ETag.
  * @throws The last error seen, once the attempts are exhausted.
  */
-async function postChunkWithRetry(
-  url: string,
-  chunk: Buffer,
-  chunkId: number,
-  cookies: string,
+async function putPartWithRetry(
+  zipPath: string,
+  part: UploadPart,
   maxRetries: number
-): Promise<void> {
+): Promise<UploadedPart> {
+  const { part_number, url, byte_range_start, byte_range_end } = part
   let lastError: unknown
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      // A fresh FormData per attempt: form-data is a stream, and a body that has
-      // already been consumed cannot be replayed.
-      const form = new FormData()
-      form.append('chunk_id', chunkId)
-      form.append('chunk', chunk, {
-        filename: 'blob',
-        contentType: 'application/octet-stream'
-      })
+      // A fresh stream per attempt: a consumed stream cannot be replayed.
+      const response = await axios.put(
+        url,
+        createReadStream(zipPath, {
+          start: byte_range_start,
+          end: byte_range_end - 1 // createReadStream's end is inclusive
+        }),
+        {
+          headers: {
+            'Content-Length': byte_range_end - byte_range_start,
+            'Content-Type': false
+          },
+          maxBodyLength: Infinity,
+          maxRedirects: 0, // following a redirect would buffer the whole part
+          // Without a timeout a half-open connection can hang for the job's
+          // whole remaining wall clock, printing nothing.
+          timeout: 600000
+        }
+      )
 
-      await axios.post(url, form, {
-        headers: {
-          ...form.getHeaders(),
-          Cookie: cookies
-        },
-        // Without a timeout a half-open connection can hang for the job's whole
-        // remaining wall clock, printing nothing. A 2 MiB chunk takes ~1s.
-        timeout: 120000
-      })
+      const etag = response.headers.etag as string | undefined
 
-      return
+      if (!etag) {
+        throw new Error(`Part ${part_number}: the storage returned no ETag.`)
+      }
+
+      return { part_number, etag }
     } catch (error) {
       const status = axios.isAxiosError(error)
         ? error.response?.status
@@ -792,15 +786,13 @@ async function postChunkWithRetry(
         break
       }
 
-      // Exponential, capped at 30s. The outage this exists for lasted about 30
-      // seconds, so a few hundred milliseconds of backoff would just burn the
-      // attempts inside the same bad window — which is exactly what happened.
+      // Exponential, capped at 30s, so the retries outlast a short outage.
       const delayMs = Math.min(2000 * 2 ** (attempt - 1), 30000)
       const reason =
         status ?? (error instanceof Error ? error.message : 'network error')
 
       core.warning(
-        `Chunk ${chunkId + 1} failed (${reason}). Retrying in ${delayMs / 1000}s ` +
+        `Part ${part_number} failed (${reason}). Retrying in ${delayMs / 1000}s ` +
           `— attempt ${attempt + 1}/${maxRetries}.`
       )
 
@@ -812,20 +804,22 @@ async function postChunkWithRetry(
 }
 
 /**
- * Completes the upload process.
+ * Finalizes the upload with the ETag of every part.
  * @param assetId
  * @param versionId
+ * @param uploadedParts
  * @param cookies
  * @returns {Promise<void>} Resolves when the upload is complete.
  */
-async function completeUpload(
+async function finalizeUpload(
   assetId: number,
   versionId: number,
+  uploadedParts: UploadedPart[],
   cookies: string
 ): Promise<void> {
   await axios.post(
-    getUrl('COMPLETE_UPLOAD', { id: assetId, version_id: versionId }),
-    {},
+    getUrl('FINALIZE_UPLOAD', { id: assetId, version_id: versionId }),
+    { uploaded_parts: uploadedParts },
     {
       headers: {
         Cookie: cookies

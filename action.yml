@@ -57,7 +57,7 @@ inputs:
     description: 'Skip the upload and only go through the login process'
     required: false
   chunkSize:
-    description: 'The chunk size to split the file into'
+    description: 'Deprecated and ignored: since 2026-12 the portal decides the part sizes'
     required: false
     default: 2097152
   discordWebhook:

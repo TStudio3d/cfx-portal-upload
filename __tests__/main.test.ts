@@ -117,19 +117,6 @@ describe('main', () => {
     })
   })
 
-  it('should fail if chunkSize is not a number', async () => {
-    ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
-      if (name === 'chunkSize') return 'invalid'
-      return ''
-    })
-
-    await main.run()
-
-    expect(core.setFailed).toHaveBeenCalledWith(
-      'Invalid chunk size. Must be a number.'
-    )
-  })
-
   it('should fail if maxRetries is not a number', async () => {
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
       if (name === 'maxRetries') return 'invalid'
@@ -168,7 +155,7 @@ describe('main', () => {
     ;(utils.getChangelog as jest.Mock).mockReturnValue('test changelog')
     ;(fs.statSync as jest.Mock).mockReturnValue({ size: 0 })
     ;(axios.post as jest.Mock).mockResolvedValue({
-      data: { asset_id: 123, version_id: 456, errors: null }
+      data: { asset_id: 123, version_id: 456, errors: null, parts: [] }
     })
 
     await main.run()
@@ -206,7 +193,8 @@ describe('main', () => {
       data: {
         asset_id: 123,
         version_id: 456,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
     ;(fs.statSync as jest.Mock).mockReturnValue({ size: 2048 })
@@ -236,10 +224,19 @@ describe('main', () => {
     expect(browserMock.close).toHaveBeenCalled()
   })
 
-  // A single flaky chunk used to fail the whole release: tstudio_cveh_police_1
-  // v1.0.20 died on chunk 250 of 305 with a portal 504 after four minutes of
-  // uploading. These two tests pin down which failures are worth another try.
-  function mockSingleChunkUpload(maxRetries: string): void {
+  // Since 2026-12 the portal takes the file in parts: re-upload creates the
+  // version, BEGIN_UPLOAD returns a presigned URL per part, every part is PUT
+  // there, and FINALIZE_UPLOAD gets the ETags. A single flaky part must not
+  // fail the release (tstudio_gasstations saw a 503 on 2026-12-02), so these
+  // tests pin down which failures are worth another try.
+  const onePart = {
+    part_number: 1,
+    url: 'https://storage/part-1',
+    byte_range_start: 0,
+    byte_range_end: 1024
+  }
+
+  function mockSinglePartUpload(maxRetries: string): void {
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
       switch (name) {
         case 'assetId':
@@ -248,13 +245,11 @@ describe('main', () => {
           return 'test.zip'
         case 'cookie':
           return 'test-cookie'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return maxRetries
-        // Keep these tests about chunk retries alone: an empty webhook skips
-        // the escrow wait and the Discord post, so axios.post counts only
-        // upload traffic.
+        // Keep these tests about the upload alone: an empty webhook skips the
+        // escrow wait and the Discord post, so axios.post counts only upload
+        // traffic.
         case 'discordWebhook':
           return ''
         default:
@@ -268,12 +263,16 @@ describe('main', () => {
     ;(utils.getChangelog as jest.Mock).mockReturnValue('test changelog')
     ;(axios.isAxiosError as jest.Mock).mockReturnValue(true)
     ;(fs.statSync as jest.Mock).mockReturnValue({ size: 1024 })
-    ;(fs.createReadStream as jest.Mock).mockReturnValue({
-      [Symbol.asyncIterator]: async function* () {
-        await Promise.resolve()
-        yield Buffer.from('chunk1')
-      }
-    })
+    ;(fs.createReadStream as jest.Mock).mockReturnValue({})
+    ;(axios.post as jest.Mock)
+      // startReupload
+      .mockResolvedValueOnce({
+        data: { asset_id: 123, version_id: 456, errors: null }
+      })
+      // BEGIN_UPLOAD
+      .mockResolvedValueOnce({ data: { parts: [onePart] } })
+      // FINALIZE_UPLOAD
+      .mockResolvedValueOnce({ data: {} })
   }
 
   function portalError(status: number): unknown {
@@ -283,54 +282,90 @@ describe('main', () => {
     }
   }
 
-  it('should retry a chunk that fails with a transient portal error', async () => {
-    mockSingleChunkUpload('3')
-    ;(axios.post as jest.Mock)
-      // startReupload
-      .mockResolvedValueOnce({
-        data: { asset_id: 123, version_id: 456, errors: null }
+  it('should upload each part to its presigned URL and finalize with the ETags', async () => {
+    mockSinglePartUpload('3')
+    ;(axios.put as jest.Mock).mockResolvedValueOnce({
+      headers: { etag: '"etag-1"' }
+    })
+
+    await main.run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(axios.post as jest.Mock).toHaveBeenCalledWith(
+      'https://api/BEGIN_UPLOAD',
+      { size: 1024 },
+      expect.anything()
+    )
+    // byte_range_end is exclusive, createReadStream's end is inclusive.
+    expect(fs.createReadStream as jest.Mock).toHaveBeenCalledWith('test.zip', {
+      start: 0,
+      end: 1023
+    })
+    // No portal cookie and no content type on the storage PUT.
+    expect(axios.put as jest.Mock).toHaveBeenCalledWith(
+      'https://storage/part-1',
+      expect.anything(),
+      expect.objectContaining({
+        headers: { 'Content-Length': 1024, 'Content-Type': false }
       })
-      // the chunk: 504 once, then accepted
-      .mockRejectedValueOnce(portalError(504))
-      .mockResolvedValueOnce({ data: {} })
-      // completeUpload
-      .mockResolvedValueOnce({ data: {} })
+    )
+    expect(axios.post as jest.Mock).toHaveBeenCalledWith(
+      'https://api/FINALIZE_UPLOAD',
+      { uploaded_parts: [{ part_number: 1, etag: '"etag-1"' }] },
+      expect.anything()
+    )
+    expect(core.info).toHaveBeenCalledWith('Upload completed.')
+  })
+
+  it('should retry a part that fails with a transient error', async () => {
+    mockSinglePartUpload('3')
+    ;(axios.put as jest.Mock)
+      .mockRejectedValueOnce(portalError(503))
+      .mockResolvedValueOnce({ headers: { etag: '"etag-1"' } })
 
     jest.useFakeTimers()
     try {
       const running = main.run()
-      // First chunk retry backs off 2s.
+      // First part retry backs off 2s.
       await jest.advanceTimersByTimeAsync(2000)
       await running
     } finally {
       jest.useRealTimers()
     }
 
-    // startReupload + 2 chunk attempts + completeUpload
-    expect(axios.post as jest.Mock).toHaveBeenCalledTimes(4)
+    // 2 part attempts; startReupload + BEGIN_UPLOAD + FINALIZE_UPLOAD
+    expect(axios.put as jest.Mock).toHaveBeenCalledTimes(2)
+    expect(axios.post as jest.Mock).toHaveBeenCalledTimes(3)
     expect(core.setFailed).not.toHaveBeenCalled()
     expect(core.info).toHaveBeenCalledWith('Upload completed.')
     expect(core.warning).toHaveBeenCalledWith(
-      expect.stringContaining('Chunk 1 failed (504)')
+      expect.stringContaining('Part 1 failed (503)')
     )
   })
 
-  it('should not retry a chunk the portal rejects with a 4xx', async () => {
-    mockSingleChunkUpload('5')
-    ;(axios.post as jest.Mock)
-      .mockResolvedValueOnce({
-        data: { asset_id: 123, version_id: 456, errors: null }
-      })
-      // 403 is the portal refusing the request itself — retrying cannot help.
-      .mockRejectedValueOnce(portalError(403))
+  it('should not retry a part the storage rejects with a 4xx', async () => {
+    mockSinglePartUpload('5')
+    // 403 is the storage refusing the request itself (e.g. an expired URL).
+    ;(axios.put as jest.Mock).mockRejectedValueOnce(portalError(403))
 
     await main.run()
 
-    // startReupload + exactly one chunk attempt, then out. No completeUpload.
+    // Exactly one part attempt, then out: no FINALIZE_UPLOAD.
+    expect(axios.put as jest.Mock).toHaveBeenCalledTimes(1)
     expect(axios.post as jest.Mock).toHaveBeenCalledTimes(2)
     expect(core.warning).not.toHaveBeenCalledWith(
       expect.stringContaining('Retrying in')
     )
+    expect(core.setFailed).toHaveBeenCalled()
+  })
+
+  it('should fail when the storage returns no ETag', async () => {
+    mockSinglePartUpload('1')
+    ;(axios.put as jest.Mock).mockResolvedValueOnce({ headers: {} })
+
+    await main.run()
+
+    expect(axios.post as jest.Mock).toHaveBeenCalledTimes(2)
     expect(core.setFailed).toHaveBeenCalled()
   })
 
@@ -366,7 +401,7 @@ describe('main', () => {
     ;(utils.getFxManifestVersion as jest.Mock).mockReturnValue('1.0.0')
     ;(utils.getChangelog as jest.Mock).mockReturnValue('test changelog')
     ;(axios.post as jest.Mock).mockResolvedValue({
-      data: { asset_id: 123, version_id: 456, errors: null }
+      data: { asset_id: 123, version_id: 456, errors: null, parts: [] }
     })
     ;(core.info as jest.Mock).mockImplementation((message: unknown) => {
       if (
@@ -425,7 +460,8 @@ describe('main', () => {
       data: {
         asset_id: 789,
         version_id: 101,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
 
@@ -460,7 +496,7 @@ describe('main', () => {
     pageMock.url.mockReturnValue('https://portal.cfx.re')
     ;(utils.getFxManifestVersion as jest.Mock).mockReturnValue('1.0.0')
     ;(axios.post as jest.Mock).mockResolvedValue({
-      data: { asset_id: 123, version_id: 456, errors: null }
+      data: { asset_id: 123, version_id: 456, errors: null, parts: [] }
     })
 
     await main.run()
@@ -503,7 +539,8 @@ describe('main', () => {
       data: {
         asset_id: 123,
         version_id: 456,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
     ;(utils.getAssetVersions as jest.Mock).mockResolvedValue([
