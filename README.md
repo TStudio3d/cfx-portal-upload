@@ -15,8 +15,35 @@ its use within a GitHub Action.
 
 ## How to Use It
 
-To use this action, you need to authenticate via the forum using a cookie until
-CFX provides API keys for this action.
+### With a Portal API key (recommended)
+
+CFX now offers an official Portal API. With a key the action talks to it
+directly: no headless browser, no forum session, nothing that expires when you
+log out.
+
+1. Sign in to the Cfx Portal, open
+   [Assets → API Keys](https://portal.cfx.re/assets/api-keys) and select
+   **Generate**. An account has one key at a time; generating again replaces it.
+1. Save the key in GitHub Secrets as `CFX_PORTAL_API_KEY`.
+1. Use the action in your workflow:
+
+   ```yaml
+   - name: Upload Escrow Resource
+     uses: Tynopia/cfx-portal-upload
+     with:
+       apiKey: ${{ secrets.CFX_PORTAL_API_KEY }}
+       assetId: 1234
+   ```
+
+With a key, a run that died before its upload finished can simply be run again:
+the version it left behind without an archive is picked up and completed. The
+go-live check asks the portal for the state of the uploaded version itself, and
+a version the portal rejects (`invalid`) fails the run with the portal's
+reasons.
+
+### With the forum cookie
+
+Without `apiKey` the action authenticates via the forum using a cookie.
 
 1. Go to the **CFX Forum** and inspect the site using your browser's developer
    tools.
@@ -44,7 +71,8 @@ CFX provides API keys for this action.
 
 | Key                 | Type     | Value                                                              | Description                                                                                                                                                                          |
 | ------------------- | -------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| cookie              | string   | The Forum Cookie to authenticate                                   | Go to [forum.cfx.re](https://forum.cfx.re) and inspect the page with your browser's dev tools. Then search for the `_t` cookie.                                                      |
+| apiKey              | string?  | The Cfx Portal API key to authenticate                             | Create it at [portal.cfx.re/assets/api-keys](https://portal.cfx.re/assets/api-keys). When set, `cookie` is not used.                                                                 |
+| cookie              | string?  | The Forum Cookie to authenticate (only without `apiKey`)           | Go to [forum.cfx.re](https://forum.cfx.re) and inspect the page with your browser's dev tools. Then search for the `_t` cookie.                                                      |
 | makeZip             | boolean? | Automatically ZIP the full repository to upload it (default: true) | This will remove the folders `.git/`/`.github/`/`.vscode/` from the repository before zipping.                                                                                       |
 | assetName           | string   | The asset name to re-upload                                        | This is the name of the asset you want to re-upload.                                                                                                                                 |
 | assetId             | number   | The Asset ID, which is a unique ID in the portal                   | The Asset ID can be found at [portal.cfx.re](https://portal.cfx.re/assets/created-assets). ![image](https://github.com/user-attachments/assets/4176b7e7-cfbb-4e14-a488-04c4301f6082) |

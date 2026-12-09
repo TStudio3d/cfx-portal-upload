@@ -58,3 +58,64 @@ export enum Urls {
   ASSET_DETAIL = 'assets/{id}',
   DELETE_VERSION = 'assets/{id}/versions/{version_id}'
 }
+
+// ---------------------------------------------------------------------------
+// Official Cfx Portal API (https://portal-api.cfx.re/api, X-Api-Key auth).
+// The shapes below follow the public reference; the ones above belong to the
+// portal website's own session API, which the cookie login still uses.
+// ---------------------------------------------------------------------------
+
+export interface PortalVersion {
+  id: number
+  version: string
+  created_at: string
+  is_release_candidate: boolean
+  /** created → submitted → active, or invalid when processing failed. */
+  state: string
+  original_file_name: string
+  changelog?: string
+  /** Category → messages, present only when processing found problems. */
+  errors?: Record<string, string[]>
+}
+
+export interface PortalAsset {
+  id: number
+  name: string
+  versions: PortalVersion[]
+}
+
+export interface PaginatedAssets {
+  metadata: {
+    current_page: number
+    total_pages: number
+    page_size: number
+  }
+  assets: PortalAsset[]
+}
+
+export interface UploadChunk {
+  part_number: number
+  byte_range_start: number
+  byte_range_end: number // exclusive
+  upload_url: string
+}
+
+export interface BeginChunkedUploadResponse {
+  chunks: UploadChunk[]
+}
+
+export interface CreateVersionRequest {
+  version: string
+  original_file_name: string
+  changelog?: string
+  is_release_candidate: boolean
+}
+
+export interface PortalApiErrorBody {
+  /** e.g. ASSET_VERSION_ALREADY_EXISTS, MAX_VERSIONS_REACHED */
+  code?: string
+  message?: string
+  /** Only the 401 body uses this: { "error": "unauthorized" } */
+  error?: string
+  fields?: { field: string }[]
+}

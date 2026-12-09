@@ -180,6 +180,9 @@ describe('main', () => {
           return '1024'
         case 'maxRetries':
           return '1'
+        // No API key: these tests cover the cookie login.
+        case 'apiKey':
+          return ''
         default:
           return 'false'
       }
@@ -251,6 +254,9 @@ describe('main', () => {
         // escrow wait and the Discord post, so axios.post counts only upload
         // traffic.
         case 'discordWebhook':
+          return ''
+        // No API key: these tests cover the cookie login.
+        case 'apiKey':
           return ''
         default:
           return 'false'

@@ -7,9 +7,18 @@ branding:
   color: 'gray-dark'
 
 inputs:
+  apiKey:
+    description:
+      'Your Cfx Portal API key (portal.cfx.re → Assets → API Keys). When set,
+      the upload goes through the official Portal API: no browser and no forum
+      session, and `cookie` is not used. Keep it in a secret — the key can
+      create, change and deprecate every asset of the account.'
+    required: false
   cookie:
-    description: 'Your Forum Account Cookie'
-    required: true
+    description:
+      'Your Forum Account Cookie. Only used when `apiKey` is not set: the older
+      login through a headless browser and the forum session.'
+    required: false
   makeZip:
     description:
       'Automatically zip the full repository to upload it (true or false)'
@@ -20,10 +29,10 @@ inputs:
     required: false
   maxRetries:
     description:
-      'Attempts for the portal login AND for each individual chunk upload. Chunk
-      retries back off exponentially (2s, 4s, 8s ... capped at 30s), so raising
-      this widens the outage a large upload can survive rather than just
-      retrying faster.'
+      'Attempts for the portal login (or, with `apiKey`, for each Portal API
+      request) AND for each individual chunk upload. Chunk retries back off
+      exponentially (2s, 4s, 8s ... capped at 30s), so raising this widens the
+      outage a large upload can survive rather than just retrying faster.'
     required: false
     default: 3
   zipPath:
@@ -54,10 +63,13 @@ inputs:
     required: false
     default: 1
   skipUpload:
-    description: 'Skip the upload and only go through the login process'
+    description:
+      'Skip the upload and only go through the login process (with `apiKey`:
+      only check that the key is accepted)'
     required: false
   chunkSize:
-    description: 'Deprecated and ignored: since 2026-12 the portal decides the part sizes'
+    description:
+      'Deprecated and ignored: since 2026-12 the portal decides the part sizes'
     required: false
     default: 2097152
   discordWebhook:

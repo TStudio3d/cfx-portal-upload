@@ -403,7 +403,7 @@ var require_tunnel = __commonJS({
         connectOptions.headers = connectOptions.headers || {};
         connectOptions.headers["Proxy-Authorization"] = "Basic " + new Buffer(connectOptions.proxyAuth).toString("base64");
       }
-      debug16("making CONNECT request");
+      debug17("making CONNECT request");
       var connectReq = self2.request(connectOptions);
       connectReq.useChunkedEncodingByDefault = false;
       connectReq.once("response", onResponse);
@@ -423,7 +423,7 @@ var require_tunnel = __commonJS({
         connectReq.removeAllListeners();
         socket.removeAllListeners();
         if (res.statusCode !== 200) {
-          debug16(
+          debug17(
             "tunneling socket could not be established, statusCode=%d",
             res.statusCode
           );
@@ -435,7 +435,7 @@ var require_tunnel = __commonJS({
           return;
         }
         if (head.length > 0) {
-          debug16("got illegal response body from proxy");
+          debug17("got illegal response body from proxy");
           socket.destroy();
           var error2 = new Error("got illegal response body from proxy");
           error2.code = "ECONNRESET";
@@ -443,13 +443,13 @@ var require_tunnel = __commonJS({
           self2.removeSocket(placeholder);
           return;
         }
-        debug16("tunneling connection has established");
+        debug17("tunneling connection has established");
         self2.sockets[self2.sockets.indexOf(placeholder)] = socket;
         return cb(socket);
       }
       function onError(cause) {
         connectReq.removeAllListeners();
-        debug16(
+        debug17(
           "tunneling socket could not be established, cause=%s\n",
           cause.message,
           cause.stack
@@ -511,9 +511,9 @@ var require_tunnel = __commonJS({
       }
       return target;
     }
-    var debug16;
+    var debug17;
     if (process.env.NODE_DEBUG && /\btunnel\b/.test(process.env.NODE_DEBUG)) {
-      debug16 = function() {
+      debug17 = function() {
         var args = Array.prototype.slice.call(arguments);
         if (typeof args[0] === "string") {
           args[0] = "TUNNEL: " + args[0];
@@ -523,10 +523,10 @@ var require_tunnel = __commonJS({
         console.error.apply(console, args);
       };
     } else {
-      debug16 = function() {
+      debug17 = function() {
       };
     }
-    exports.debug = debug16;
+    exports.debug = debug17;
   }
 });
 
@@ -17593,12 +17593,12 @@ var require_lib = __commonJS({
             throw new Error("Client has already been disposed.");
           }
           const parsedUrl = new URL(requestUrl);
-          let info3 = this._prepareRequest(verb, parsedUrl, headers);
+          let info4 = this._prepareRequest(verb, parsedUrl, headers);
           const maxTries = this._allowRetries && RetryableHttpVerbs.includes(verb) ? this._maxRetries + 1 : 1;
           let numTries = 0;
           let response;
           do {
-            response = yield this.requestRaw(info3, data2);
+            response = yield this.requestRaw(info4, data2);
             if (response && response.message && response.message.statusCode === HttpCodes.Unauthorized) {
               let authenticationHandler;
               for (const handler of this.handlers) {
@@ -17608,7 +17608,7 @@ var require_lib = __commonJS({
                 }
               }
               if (authenticationHandler) {
-                return authenticationHandler.handleAuthentication(this, info3, data2);
+                return authenticationHandler.handleAuthentication(this, info4, data2);
               } else {
                 return response;
               }
@@ -17631,8 +17631,8 @@ var require_lib = __commonJS({
                   }
                 }
               }
-              info3 = this._prepareRequest(verb, parsedRedirectUrl, headers);
-              response = yield this.requestRaw(info3, data2);
+              info4 = this._prepareRequest(verb, parsedRedirectUrl, headers);
+              response = yield this.requestRaw(info4, data2);
               redirectsRemaining--;
             }
             if (!response.message.statusCode || !HttpResponseRetryCodes.includes(response.message.statusCode)) {
@@ -17661,7 +17661,7 @@ var require_lib = __commonJS({
        * @param info
        * @param data
        */
-      requestRaw(info3, data2) {
+      requestRaw(info4, data2) {
         return __awaiter3(this, void 0, void 0, function* () {
           return new Promise((resolve7, reject) => {
             function callbackForResult(err, res) {
@@ -17673,7 +17673,7 @@ var require_lib = __commonJS({
                 resolve7(res);
               }
             }
-            this.requestRawWithCallback(info3, data2, callbackForResult);
+            this.requestRawWithCallback(info4, data2, callbackForResult);
           });
         });
       }
@@ -17683,12 +17683,12 @@ var require_lib = __commonJS({
        * @param data
        * @param onResult
        */
-      requestRawWithCallback(info3, data2, onResult) {
+      requestRawWithCallback(info4, data2, onResult) {
         if (typeof data2 === "string") {
-          if (!info3.options.headers) {
-            info3.options.headers = {};
+          if (!info4.options.headers) {
+            info4.options.headers = {};
           }
-          info3.options.headers["Content-Length"] = Buffer.byteLength(data2, "utf8");
+          info4.options.headers["Content-Length"] = Buffer.byteLength(data2, "utf8");
         }
         let callbackCalled = false;
         function handleResult(err, res) {
@@ -17697,7 +17697,7 @@ var require_lib = __commonJS({
             onResult(err, res);
           }
         }
-        const req = info3.httpModule.request(info3.options, (msg) => {
+        const req = info4.httpModule.request(info4.options, (msg) => {
           const res = new HttpClientResponse(msg);
           handleResult(void 0, res);
         });
@@ -17709,7 +17709,7 @@ var require_lib = __commonJS({
           if (socket) {
             socket.end();
           }
-          handleResult(new Error(`Request timeout: ${info3.options.path}`));
+          handleResult(new Error(`Request timeout: ${info4.options.path}`));
         });
         req.on("error", function(err) {
           handleResult(err);
@@ -17745,27 +17745,27 @@ var require_lib = __commonJS({
         return this._getProxyAgentDispatcher(parsedUrl, proxyUrl);
       }
       _prepareRequest(method, requestUrl, headers) {
-        const info3 = {};
-        info3.parsedUrl = requestUrl;
-        const usingSsl = info3.parsedUrl.protocol === "https:";
-        info3.httpModule = usingSsl ? https6 : http6;
+        const info4 = {};
+        info4.parsedUrl = requestUrl;
+        const usingSsl = info4.parsedUrl.protocol === "https:";
+        info4.httpModule = usingSsl ? https6 : http6;
         const defaultPort = usingSsl ? 443 : 80;
-        info3.options = {};
-        info3.options.host = info3.parsedUrl.hostname;
-        info3.options.port = info3.parsedUrl.port ? parseInt(info3.parsedUrl.port) : defaultPort;
-        info3.options.path = (info3.parsedUrl.pathname || "") + (info3.parsedUrl.search || "");
-        info3.options.method = method;
-        info3.options.headers = this._mergeHeaders(headers);
+        info4.options = {};
+        info4.options.host = info4.parsedUrl.hostname;
+        info4.options.port = info4.parsedUrl.port ? parseInt(info4.parsedUrl.port) : defaultPort;
+        info4.options.path = (info4.parsedUrl.pathname || "") + (info4.parsedUrl.search || "");
+        info4.options.method = method;
+        info4.options.headers = this._mergeHeaders(headers);
         if (this.userAgent != null) {
-          info3.options.headers["user-agent"] = this.userAgent;
+          info4.options.headers["user-agent"] = this.userAgent;
         }
-        info3.options.agent = this._getAgent(info3.parsedUrl);
+        info4.options.agent = this._getAgent(info4.parsedUrl);
         if (this.handlers) {
           for (const handler of this.handlers) {
-            handler.prepareRequest(info3.options);
+            handler.prepareRequest(info4.options);
           }
         }
-        return info3;
+        return info4;
       }
       _mergeHeaders(headers) {
         if (this.requestOptions && this.requestOptions.headers) {
@@ -19742,26 +19742,26 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       return process.env["RUNNER_DEBUG"] === "1";
     }
     exports.isDebug = isDebug;
-    function debug16(message) {
+    function debug17(message) {
       (0, command_1.issueCommand)("debug", {}, message);
     }
-    exports.debug = debug16;
+    exports.debug = debug17;
     function error2(message, properties = {}) {
       (0, command_1.issueCommand)("error", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports.error = error2;
-    function warning3(message, properties = {}) {
+    function warning4(message, properties = {}) {
       (0, command_1.issueCommand)("warning", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
-    exports.warning = warning3;
+    exports.warning = warning4;
     function notice(message, properties = {}) {
       (0, command_1.issueCommand)("notice", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports.notice = notice;
-    function info3(message) {
+    function info4(message) {
       process.stdout.write(message + os11.EOL);
     }
-    exports.info = info3;
+    exports.info = info4;
     function startGroup(name) {
       (0, command_1.issue)("group", name);
     }
@@ -34116,10 +34116,10 @@ var init_IsolatedWorld = __esm({
         if (handle.remoteObject().objectId === void 0) {
           return handle;
         }
-        const info3 = await this.client.send("DOM.describeNode", {
+        const info4 = await this.client.send("DOM.describeNode", {
           objectId: handle.remoteObject().objectId
         });
-        const newHandle = await this.adoptBackendNode(info3.node.backendNodeId);
+        const newHandle = await this.adoptBackendNode(info4.node.backendNodeId);
         await handle.dispose();
         return newHandle;
       }
@@ -37370,19 +37370,19 @@ var init_WebMCP = __esm({
         if (!tool) {
           return;
         }
-        const call = new WebMCPToolCall(event.invocationId, tool, event.input);
-        this.#pendingCalls.set(call.id, call);
-        tool.emit("toolinvoked", call);
-        this.emit("toolinvoked", call);
+        const call2 = new WebMCPToolCall(event.invocationId, tool, event.input);
+        this.#pendingCalls.set(call2.id, call2);
+        tool.emit("toolinvoked", call2);
+        this.emit("toolinvoked", call2);
       };
       #onToolResponded = (event) => {
-        const call = this.#pendingCalls.get(event.invocationId);
-        if (call) {
+        const call2 = this.#pendingCalls.get(event.invocationId);
+        if (call2) {
           this.#pendingCalls.delete(event.invocationId);
         }
         const response = {
           id: event.invocationId,
-          call,
+          call: call2,
           status: event.status,
           output: event.output,
           errorText: event.errorText,
@@ -53704,9 +53704,9 @@ var init_BidiServer = __esm({
         if (defaultBrowserContextId) {
           return defaultBrowserContextId;
         }
-        for (const info3 of targetInfos) {
-          if (info3.browserContextId && !browserContextIds.includes(info3.browserContextId)) {
-            return info3.browserContextId;
+        for (const info4 of targetInfos) {
+          if (info4.browserContextId && !browserContextIds.includes(info4.browserContextId)) {
+            return info4.browserContextId;
           }
         }
         return "default";
@@ -54314,8 +54314,8 @@ var init_Navigation = __esm({
             });
           });
           const sessionEmitter = this.#disposables.use(new EventEmitter(this.#session));
-          sessionEmitter.on("browsingContext.navigationStarted", (info3) => {
-            if (info3.context !== this.#browsingContext.id || this.#navigation !== void 0) {
+          sessionEmitter.on("browsingContext.navigationStarted", (info4) => {
+            if (info4.context !== this.#browsingContext.id || this.#navigation !== void 0) {
               return;
             }
             this.#navigation = Navigation2.from(this.#browsingContext);
@@ -54325,8 +54325,8 @@ var init_Navigation = __esm({
             "browsingContext.load",
             "browsingContext.navigationCommitted"
           ]) {
-            sessionEmitter.on(eventName, (info3) => {
-              if (info3.context !== this.#browsingContext.id || info3.navigation === null || !this.#matches(info3.navigation)) {
+            sessionEmitter.on(eventName, (info4) => {
+              if (info4.context !== this.#browsingContext.id || info4.navigation === null || !this.#matches(info4.navigation)) {
                 return;
               }
               this.dispose();
@@ -54337,15 +54337,15 @@ var init_Navigation = __esm({
             ["browsingContext.navigationFailed", "failed"],
             ["browsingContext.navigationAborted", "aborted"]
           ]) {
-            sessionEmitter.on(eventName, (info3) => {
-              if (info3.context !== this.#browsingContext.id || // Note we don't check if `navigation` is null since `null` means the
+            sessionEmitter.on(eventName, (info4) => {
+              if (info4.context !== this.#browsingContext.id || // Note we don't check if `navigation` is null since `null` means the
               // fragment navigated.
-              !this.#matches(info3.navigation)) {
+              !this.#matches(info4.navigation)) {
                 return;
               }
               this.emit(event, {
-                url: info3.url,
-                timestamp: new Date(info3.timestamp)
+                url: info4.url,
+                timestamp: new Date(info4.timestamp)
               });
               this.dispose();
             });
@@ -54536,23 +54536,23 @@ var init_Realm3 = __esm({
           this.dispose(reason);
         });
         const sessionEmitter = this.disposables.use(new EventEmitter(this.session));
-        sessionEmitter.on("script.realmCreated", (info3) => {
-          if (info3.type !== "window" || info3.context !== this.browsingContext.id || info3.sandbox !== this.sandbox) {
+        sessionEmitter.on("script.realmCreated", (info4) => {
+          if (info4.type !== "window" || info4.context !== this.browsingContext.id || info4.sandbox !== this.sandbox) {
             return;
           }
-          this.id = info3.realm;
-          this.origin = info3.origin;
+          this.id = info4.realm;
+          this.origin = info4.origin;
           this.executionContextId = void 0;
           this.emit("updated", this);
         });
-        sessionEmitter.on("script.realmCreated", (info3) => {
-          if (info3.type !== "dedicated-worker") {
+        sessionEmitter.on("script.realmCreated", (info4) => {
+          if (info4.type !== "dedicated-worker") {
             return;
           }
-          if (!info3.owners.includes(this.id)) {
+          if (!info4.owners.includes(this.id)) {
             return;
           }
-          const realm = DedicatedWorkerRealm.from(this, info3.realm, info3.origin);
+          const realm = DedicatedWorkerRealm.from(this, info4.realm, info4.origin);
           this.#workers.set(realm.id, realm);
           const realmEmitter = this.disposables.use(new EventEmitter(realm));
           realmEmitter.once("destroyed", () => {
@@ -54589,20 +54589,20 @@ var init_Realm3 = __esm({
       }
       #initialize() {
         const sessionEmitter = this.disposables.use(new EventEmitter(this.session));
-        sessionEmitter.on("script.realmDestroyed", (info3) => {
-          if (info3.realm !== this.id) {
+        sessionEmitter.on("script.realmDestroyed", (info4) => {
+          if (info4.realm !== this.id) {
             return;
           }
           this.dispose("Realm already destroyed.");
         });
-        sessionEmitter.on("script.realmCreated", (info3) => {
-          if (info3.type !== "dedicated-worker") {
+        sessionEmitter.on("script.realmCreated", (info4) => {
+          if (info4.type !== "dedicated-worker") {
             return;
           }
-          if (!info3.owners.includes(this.id)) {
+          if (!info4.owners.includes(this.id)) {
             return;
           }
-          const realm = _a7.from(this, info3.realm, info3.origin);
+          const realm = _a7.from(this, info4.realm, info4.origin);
           this.#workers.set(realm.id, realm);
           const realmEmitter = this.disposables.use(new EventEmitter(realm));
           realmEmitter.once("destroyed", () => {
@@ -54636,20 +54636,20 @@ var init_Realm3 = __esm({
       }
       #initialize() {
         const sessionEmitter = this.disposables.use(new EventEmitter(this.session));
-        sessionEmitter.on("script.realmDestroyed", (info3) => {
-          if (info3.realm !== this.id) {
+        sessionEmitter.on("script.realmDestroyed", (info4) => {
+          if (info4.realm !== this.id) {
             return;
           }
           this.dispose("Realm already destroyed.");
         });
-        sessionEmitter.on("script.realmCreated", (info3) => {
-          if (info3.type !== "dedicated-worker") {
+        sessionEmitter.on("script.realmCreated", (info4) => {
+          if (info4.type !== "dedicated-worker") {
             return;
           }
-          if (!info3.owners.includes(this.id)) {
+          if (!info4.owners.includes(this.id)) {
             return;
           }
-          const realm = DedicatedWorkerRealm.from(this, info3.realm, info3.origin);
+          const realm = DedicatedWorkerRealm.from(this, info4.realm, info4.origin);
           this.#workers.set(realm.id, realm);
           const realmEmitter = this.disposables.use(new EventEmitter(realm));
           realmEmitter.once("destroyed", () => {
@@ -55020,8 +55020,8 @@ var init_UserPrompt = __esm({
           __esDecorate11(this, null, _handle_decorators, { kind: "method", name: "handle", static: false, private: false, access: { has: (obj) => "handle" in obj, get: (obj) => obj.handle }, metadata: _metadata }, null, _instanceExtraInitializers);
           if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
         }
-        static from(browsingContext, info3) {
-          const userPrompt = new UserPrompt2(browsingContext, info3);
+        static from(browsingContext, info4) {
+          const userPrompt = new UserPrompt2(browsingContext, info4);
           userPrompt.#initialize();
           return userPrompt;
         }
@@ -55030,10 +55030,10 @@ var init_UserPrompt = __esm({
         #disposables = new DisposableStack();
         browsingContext;
         info;
-        constructor(context2, info3) {
+        constructor(context2, info4) {
           super();
           this.browsingContext = context2;
-          this.info = info3;
+          this.info = info4;
         }
         #initialize() {
           const browserContextEmitter = this.#disposables.use(new EventEmitter(this.browsingContext));
@@ -55257,18 +55257,18 @@ var init_BrowsingContext = __esm({
             this.dispose(`Browsing context already closed: ${reason}`);
           });
           const sessionEmitter = this.#disposables.use(new EventEmitter(this.#session));
-          sessionEmitter.on("input.fileDialogOpened", (info3) => {
-            if (this.id !== info3.context) {
+          sessionEmitter.on("input.fileDialogOpened", (info4) => {
+            if (this.id !== info4.context) {
               return;
             }
-            this.emit("filedialogopened", info3);
+            this.emit("filedialogopened", info4);
           });
-          sessionEmitter.on("browsingContext.contextCreated", (info3) => {
-            if (info3.parent !== this.id) {
+          sessionEmitter.on("browsingContext.contextCreated", (info4) => {
+            if (info4.parent !== this.id) {
               return;
             }
-            const browsingContext = BrowsingContext3.from(this.userContext, this, info3.context, info3.url, info3.originalOpener, info3.clientWindow);
-            this.#children.set(info3.context, browsingContext);
+            const browsingContext = BrowsingContext3.from(this.userContext, this, info4.context, info4.url, info4.originalOpener, info4.clientWindow);
+            this.#children.set(info4.context, browsingContext);
             const browsingContextEmitter = this.#disposables.use(new EventEmitter(browsingContext));
             browsingContextEmitter.once("closed", () => {
               browsingContextEmitter.removeAllListeners();
@@ -55276,35 +55276,35 @@ var init_BrowsingContext = __esm({
             });
             this.emit("browsingcontext", browsingContext);
           });
-          sessionEmitter.on("browsingContext.contextDestroyed", (info3) => {
-            if (info3.context !== this.id) {
+          sessionEmitter.on("browsingContext.contextDestroyed", (info4) => {
+            if (info4.context !== this.id) {
               return;
             }
             this.dispose("Browsing context already closed.");
           });
-          sessionEmitter.on("browsingContext.historyUpdated", (info3) => {
-            if (info3.context !== this.id) {
+          sessionEmitter.on("browsingContext.historyUpdated", (info4) => {
+            if (info4.context !== this.id) {
               return;
             }
-            this.#url = info3.url;
+            this.#url = info4.url;
             this.emit("historyUpdated", void 0);
           });
-          sessionEmitter.on("browsingContext.domContentLoaded", (info3) => {
-            if (info3.context !== this.id) {
+          sessionEmitter.on("browsingContext.domContentLoaded", (info4) => {
+            if (info4.context !== this.id) {
               return;
             }
-            this.#url = info3.url;
+            this.#url = info4.url;
             this.emit("DOMContentLoaded", void 0);
           });
-          sessionEmitter.on("browsingContext.load", (info3) => {
-            if (info3.context !== this.id) {
+          sessionEmitter.on("browsingContext.load", (info4) => {
+            if (info4.context !== this.id) {
               return;
             }
-            this.#url = info3.url;
+            this.#url = info4.url;
             this.emit("load", void 0);
           });
-          sessionEmitter.on("browsingContext.navigationStarted", (info3) => {
-            if (info3.context !== this.id) {
+          sessionEmitter.on("browsingContext.navigationStarted", (info4) => {
+            if (info4.context !== this.id) {
               return;
             }
             if (this.#navigation !== void 0 && !this.#navigation.disposed) {
@@ -55336,11 +55336,11 @@ var init_BrowsingContext = __esm({
             }
             this.emit("log", entry);
           });
-          sessionEmitter.on("browsingContext.userPromptOpened", (info3) => {
-            if (info3.context !== this.id) {
+          sessionEmitter.on("browsingContext.userPromptOpened", (info4) => {
+            if (info4.context !== this.id) {
               return;
             }
-            const userPrompt = UserPrompt.from(this, info3);
+            const userPrompt = UserPrompt.from(this, info4);
             this.emit("userprompt", userPrompt);
           });
         }
@@ -55768,14 +55768,14 @@ var init_UserContext = __esm({
             this.dispose(`User context was closed: ${reason}`);
           });
           const sessionEmitter = this.#disposables.use(new EventEmitter(this.#session));
-          sessionEmitter.on("browsingContext.contextCreated", (info3) => {
-            if (info3.parent) {
+          sessionEmitter.on("browsingContext.contextCreated", (info4) => {
+            if (info4.parent) {
               return;
             }
-            if (info3.userContext !== this.#id) {
+            if (info4.userContext !== this.#id) {
               return;
             }
-            const browsingContext = BrowsingContext2.from(this, void 0, info3.context, info3.url, info3.originalOpener, info3.clientWindow);
+            const browsingContext = BrowsingContext2.from(this, void 0, info4.context, info4.url, info4.originalOpener, info4.clientWindow);
             this.#browsingContexts.set(browsingContext.id, browsingContext);
             const browsingContextEmitter = this.#disposables.use(new EventEmitter(browsingContext));
             browsingContextEmitter.on("closed", () => {
@@ -59250,15 +59250,15 @@ var init_Page3 = __esm({
               deferred.reject(options2.signal?.reason);
             }, { once: true });
           }
-          this.#frame.browsingContext.once("filedialogopened", (info3) => {
-            if (!info3.element) {
+          this.#frame.browsingContext.once("filedialogopened", (info4) => {
+            if (!info4.element) {
               return;
             }
             const chooser = new FileChooser(BidiElementHandle.from({
-              sharedId: info3.element.sharedId,
-              handle: info3.element.handle,
+              sharedId: info4.element.sharedId,
+              handle: info4.element.handle,
               type: "node"
-            }, this.#frame.mainRealm()), info3.multiple);
+            }, this.#frame.mainRealm()), info4.multiple);
             for (const deferred2 of this.#fileChooserDeferreds) {
               deferred2.resolve(chooser);
               this.#fileChooserDeferreds.delete(deferred2);
@@ -60132,11 +60132,11 @@ var init_Browser3 = __esm({
           sessionEmitter.once("ended", (reason) => {
             this.dispose(reason);
           });
-          sessionEmitter.on("script.realmCreated", (info3) => {
-            if (info3.type !== "shared-worker") {
+          sessionEmitter.on("script.realmCreated", (info4) => {
+            if (info4.type !== "shared-worker") {
               return;
             }
-            this.#sharedWorkers.set(info3.realm, SharedWorkerRealm.from(this, info3.realm, info3.origin));
+            this.#sharedWorkers.set(info4.realm, SharedWorkerRealm.from(this, info4.realm, info4.origin));
           });
           await this.#syncUserContexts();
           await this.#syncBrowsingContexts();
@@ -60154,8 +60154,8 @@ var init_Browser3 = __esm({
             const env_1 = { stack: [], error: void 0, hasError: false };
             try {
               const sessionEmitter = __addDisposableResource19(env_1, new EventEmitter(this.session), false);
-              sessionEmitter.on("browsingContext.contextCreated", (info3) => {
-                contextIds.add(info3.context);
+              sessionEmitter.on("browsingContext.contextCreated", (info4) => {
+                contextIds.add(info4.context);
               });
               const { result } = await this.session.send("browsingContext.getTree", {});
               contexts = result.contexts;
@@ -60166,12 +60166,12 @@ var init_Browser3 = __esm({
               __disposeResources19(env_1);
             }
           }
-          for (const info3 of contexts) {
-            if (!contextIds.has(info3.context)) {
-              this.session.emit("browsingContext.contextCreated", info3);
+          for (const info4 of contexts) {
+            if (!contextIds.has(info4.context)) {
+              this.session.emit("browsingContext.contextCreated", info4);
             }
-            if (info3.children) {
-              contexts.push(...info3.children);
+            if (info4.children) {
+              contexts.push(...info4.children);
             }
           }
         }
@@ -60409,10 +60409,10 @@ var init_Session = __esm({
         set connection(value) {
           this.#connection_accessor_storage = value;
         }
-        constructor(connection, info3) {
+        constructor(connection, info4) {
           super();
           __runInitializers20(this, _connection_extraInitializers);
-          this.#info = info3;
+          this.#info = info4;
           this.connection = connection;
         }
         async #initialize() {
@@ -60422,13 +60422,13 @@ var init_Session = __esm({
             this.dispose(reason);
           });
           const seen = /* @__PURE__ */ new WeakSet();
-          this.on("browsingContext.fragmentNavigated", (info3) => {
-            if (seen.has(info3)) {
+          this.on("browsingContext.fragmentNavigated", (info4) => {
+            if (seen.has(info4)) {
               return;
             }
-            seen.add(info3);
-            this.emit("browsingContext.navigationStarted", info3);
-            this.emit("browsingContext.fragmentNavigated", info3);
+            seen.add(info4);
+            this.emit("browsingContext.navigationStarted", info4);
+            this.emit("browsingContext.fragmentNavigated", info4);
           });
         }
         get capabilities() {
@@ -64495,13 +64495,13 @@ var require_websocket_server = __commonJS({
           }
         }
         if (this.options.verifyClient) {
-          const info3 = {
+          const info4 = {
             origin: req.headers[`${version === 8 ? "sec-websocket-origin" : "origin"}`],
             secure: !!(req.socket.authorized || req.socket.encrypted),
             req
           };
           if (this.options.verifyClient.length === 2) {
-            this.options.verifyClient(info3, (verified, code, message, headers) => {
+            this.options.verifyClient(info4, (verified, code, message, headers) => {
               if (!verified) {
                 return abortHandshake(socket, code || 401, message, headers);
               }
@@ -64517,7 +64517,7 @@ var require_websocket_server = __commonJS({
             });
             return;
           }
-          if (!this.options.verifyClient(info3)) return abortHandshake(socket, 401);
+          if (!this.options.verifyClient(info4)) return abortHandshake(socket, 401);
         }
         this.completeUpgrade(extensions, key, protocols2, req, socket, head, cb);
       }
@@ -66028,11 +66028,11 @@ var require_common = __commonJS({
         let enableOverride = null;
         let namespacesCache;
         let enabledCache;
-        function debug16(...args) {
-          if (!debug16.enabled) {
+        function debug17(...args) {
+          if (!debug17.enabled) {
             return;
           }
-          const self2 = debug16;
+          const self2 = debug17;
           const curr = Number(/* @__PURE__ */ new Date());
           const ms = curr - (prevTime || curr);
           self2.diff = ms;
@@ -66062,12 +66062,12 @@ var require_common = __commonJS({
           const logFn = self2.log || createDebug12.log;
           logFn.apply(self2, args);
         }
-        debug16.namespace = namespace;
-        debug16.useColors = createDebug12.useColors();
-        debug16.color = createDebug12.selectColor(namespace);
-        debug16.extend = extend2;
-        debug16.destroy = createDebug12.destroy;
-        Object.defineProperty(debug16, "enabled", {
+        debug17.namespace = namespace;
+        debug17.useColors = createDebug12.useColors();
+        debug17.color = createDebug12.selectColor(namespace);
+        debug17.extend = extend2;
+        debug17.destroy = createDebug12.destroy;
+        Object.defineProperty(debug17, "enabled", {
           enumerable: true,
           configurable: false,
           get: () => {
@@ -66085,9 +66085,9 @@ var require_common = __commonJS({
           }
         });
         if (typeof createDebug12.init === "function") {
-          createDebug12.init(debug16);
+          createDebug12.init(debug17);
         }
-        return debug16;
+        return debug17;
       }
       function extend2(namespace, delimiter) {
         const newDebug = createDebug12(this.namespace + (typeof delimiter === "undefined" ? ":" : delimiter) + namespace);
@@ -66612,11 +66612,11 @@ var require_node = __commonJS({
     function load() {
       return process.env.DEBUG;
     }
-    function init(debug16) {
-      debug16.inspectOpts = {};
+    function init(debug17) {
+      debug17.inspectOpts = {};
       const keys = Object.keys(exports.inspectOpts);
       for (let i = 0; i < keys.length; i++) {
-        debug16.inspectOpts[keys[i]] = exports.inspectOpts[keys[i]];
+        debug17.inspectOpts[keys[i]] = exports.inspectOpts[keys[i]];
       }
     }
     module.exports = require_common()(exports);
@@ -70653,13 +70653,13 @@ var require_socksclient = __commonJS({
           }
           const client = new _SocksClient(options2);
           client.connect(options2.existing_socket);
-          client.once("established", (info3) => {
+          client.once("established", (info4) => {
             client.removeAllListeners();
             if (typeof callback === "function") {
-              callback(null, info3);
-              resolve7(info3);
+              callback(null, info4);
+              resolve7(info4);
             } else {
-              resolve7(info3);
+              resolve7(info4);
             }
           });
           client.once("error", (err) => {
@@ -70819,13 +70819,13 @@ var require_socksclient = __commonJS({
             this.socket.setNoDelay(!!this.options.set_tcp_nodelay);
           }
         }
-        this.prependOnceListener("established", (info3) => {
+        this.prependOnceListener("established", (info4) => {
           setImmediate(() => {
             if (this.receiveBuffer.length > 0) {
               const excessData = this.receiveBuffer.get(this.receiveBuffer.length);
-              info3.socket.emit("data", excessData);
+              info4.socket.emit("data", excessData);
             }
-            info3.socket.resume();
+            info4.socket.resume();
           });
         });
       }
@@ -72253,36 +72253,36 @@ var require_parseListMLSD = __commonJS({
     exports.transformList = transformList;
     exports.parseMLSxDate = parseMLSxDate;
     var FileInfo_1 = require_FileInfo();
-    function parseSize(value, info3) {
-      info3.size = parseInt(value, 10);
+    function parseSize(value, info4) {
+      info4.size = parseInt(value, 10);
     }
     var factHandlersByName = {
       "size": parseSize,
       // File size
       "sizd": parseSize,
       // Directory size
-      "unique": (value, info3) => {
-        info3.uniqueID = value;
+      "unique": (value, info4) => {
+        info4.uniqueID = value;
       },
-      "modify": (value, info3) => {
-        info3.modifiedAt = parseMLSxDate(value);
-        info3.rawModifiedAt = info3.modifiedAt.toISOString();
+      "modify": (value, info4) => {
+        info4.modifiedAt = parseMLSxDate(value);
+        info4.rawModifiedAt = info4.modifiedAt.toISOString();
       },
-      "type": (value, info3) => {
+      "type": (value, info4) => {
         if (value.startsWith("OS.unix=slink")) {
-          info3.type = FileInfo_1.FileType.SymbolicLink;
-          info3.link = value.substr(value.indexOf(":") + 1);
+          info4.type = FileInfo_1.FileType.SymbolicLink;
+          info4.link = value.substr(value.indexOf(":") + 1);
           return 1;
         }
         switch (value) {
           case "file":
-            info3.type = FileInfo_1.FileType.File;
+            info4.type = FileInfo_1.FileType.File;
             break;
           case "dir":
-            info3.type = FileInfo_1.FileType.Directory;
+            info4.type = FileInfo_1.FileType.Directory;
             break;
           case "OS.unix=symlink":
-            info3.type = FileInfo_1.FileType.SymbolicLink;
+            info4.type = FileInfo_1.FileType.SymbolicLink;
             break;
           case "cdir":
           // Current directory being listed
@@ -72290,34 +72290,34 @@ var require_parseListMLSD = __commonJS({
             return 2;
           // Don't include these entries in the listing
           default:
-            info3.type = FileInfo_1.FileType.Unknown;
+            info4.type = FileInfo_1.FileType.Unknown;
         }
         return 1;
       },
-      "unix.mode": (value, info3) => {
+      "unix.mode": (value, info4) => {
         const digits = value.substr(-3);
-        info3.permissions = {
+        info4.permissions = {
           user: parseInt(digits[0], 10),
           group: parseInt(digits[1], 10),
           world: parseInt(digits[2], 10)
         };
       },
-      "unix.ownername": (value, info3) => {
-        info3.user = value;
+      "unix.ownername": (value, info4) => {
+        info4.user = value;
       },
-      "unix.owner": (value, info3) => {
-        if (info3.user === void 0)
-          info3.user = value;
+      "unix.owner": (value, info4) => {
+        if (info4.user === void 0)
+          info4.user = value;
       },
       get "unix.uid"() {
         return this["unix.owner"];
       },
-      "unix.groupname": (value, info3) => {
-        info3.group = value;
+      "unix.groupname": (value, info4) => {
+        info4.group = value;
       },
-      "unix.group": (value, info3) => {
-        if (info3.group === void 0)
-          info3.group = value;
+      "unix.group": (value, info4) => {
+        if (info4.group === void 0)
+          info4.group = value;
       },
       get "unix.gid"() {
         return this["unix.group"];
@@ -72347,7 +72347,7 @@ var require_parseListMLSD = __commonJS({
       if (name === "" || name === "." || name === "..") {
         return void 0;
       }
-      const info3 = new FileInfo_1.FileInfo(name);
+      const info4 = new FileInfo_1.FileInfo(name);
       const facts = packedFacts.split(";");
       for (const fact of facts) {
         const [factName, factValue] = splitStringOnce(fact, "=");
@@ -72358,12 +72358,12 @@ var require_parseListMLSD = __commonJS({
         if (!factHandler) {
           continue;
         }
-        const result = factHandler(factValue, info3);
+        const result = factHandler(factValue, info4);
         if (result === 2) {
           return void 0;
         }
       }
-      return info3;
+      return info4;
     }
     function transformList(files) {
       const nonLinksByID = /* @__PURE__ */ new Map();
@@ -72480,7 +72480,7 @@ var require_parseList = __commonJS({
       if (!parser2) {
         throw new Error("This library only supports MLSD, Unix- or DOS-style directory listing. Your FTP server seems to be using another format. You can see the transmitted listing when setting `client.ftp.verbose = true`. You can then provide a custom parser to `client.parseList`, see the documentation for details.");
       }
-      const files = lines.map(parser2.parseLine).filter((info3) => info3 !== void 0);
+      const files = lines.map(parser2.parseLine).filter((info4) => info4 !== void 0);
       return parser2.transformList(files);
     }
   }
@@ -89787,7 +89787,7 @@ function parseDylink(module) {
     return null;
   const bytes = new Uint8Array(sections[0]);
   const offset = { value: 0 };
-  const info3 = {
+  const info4 = {
     memorySize: 0,
     memoryAlignment: 0,
     tableSize: 0,
@@ -89799,22 +89799,22 @@ function parseDylink(module) {
     const subsectionSize = readULEB128(bytes, offset);
     const subsectionEnd = offset.value + subsectionSize;
     if (subsectionType === 1) {
-      info3.memorySize = readULEB128(bytes, offset);
-      info3.memoryAlignment = readULEB128(bytes, offset);
-      info3.tableSize = readULEB128(bytes, offset);
-      info3.tableAlignment = readULEB128(bytes, offset);
+      info4.memorySize = readULEB128(bytes, offset);
+      info4.memoryAlignment = readULEB128(bytes, offset);
+      info4.tableSize = readULEB128(bytes, offset);
+      info4.tableAlignment = readULEB128(bytes, offset);
     } else if (subsectionType === 2) {
       const count = readULEB128(bytes, offset);
       for (let i = 0; i < count; i++) {
         const len = readULEB128(bytes, offset);
         const name = new TextDecoder().decode(bytes.slice(offset.value, offset.value + len));
         offset.value += len;
-        info3.needed.push(name);
+        info4.needed.push(name);
       }
     }
     offset.value = subsectionEnd;
   }
-  return info3;
+  return info4;
 }
 async function loadExtension(descriptor, mainExports, wasiBuiltins, wasiUserOverrides, memoryProxy, allocBase) {
   let module;
@@ -97418,7 +97418,7 @@ var init_esm = __esm({
       process: {
         argv: () => process.argv,
         cwd: process.cwd,
-        emitWarning: (warning3, type) => process.emitWarning(warning3, type),
+        emitWarning: (warning4, type) => process.emitWarning(warning4, type),
         execPath: () => process.execPath,
         exit: process.exit,
         nextTick: process.nextTick,
@@ -100302,9 +100302,9 @@ var init_yargs_factory = __esm({
         });
         delete __classPrivateFieldGet2(this, _YargsInstance_usage, "f").getDescriptions()[optionKey];
       }
-      [kEmitWarning](warning3, type, deduplicationId) {
+      [kEmitWarning](warning4, type, deduplicationId) {
         if (!__classPrivateFieldGet2(this, _YargsInstance_emittedWarnings, "f")[deduplicationId]) {
-          __classPrivateFieldGet2(this, _YargsInstance_shim, "f").process.emitWarning(warning3, type);
+          __classPrivateFieldGet2(this, _YargsInstance_shim, "f").process.emitWarning(warning4, type);
           __classPrivateFieldGet2(this, _YargsInstance_emittedWarnings, "f")[deduplicationId] = true;
         }
       }
@@ -111380,19 +111380,19 @@ var require_proxy_from_env = __commonJS({
 // node_modules/follow-redirects/debug.js
 var require_debug = __commonJS({
   "node_modules/follow-redirects/debug.js"(exports, module) {
-    var debug16;
+    var debug17;
     module.exports = function() {
-      if (!debug16) {
+      if (!debug17) {
         try {
-          debug16 = require_src()("follow-redirects");
+          debug17 = require_src()("follow-redirects");
         } catch (error2) {
         }
-        if (typeof debug16 !== "function") {
-          debug16 = function() {
+        if (typeof debug17 !== "function") {
+          debug17 = function() {
           };
         }
       }
-      debug16.apply(null, arguments);
+      debug17.apply(null, arguments);
     };
   }
 });
@@ -111406,7 +111406,7 @@ var require_follow_redirects = __commonJS({
     var https6 = __require("https");
     var Writable2 = __require("stream").Writable;
     var assert5 = __require("assert");
-    var debug16 = require_debug();
+    var debug17 = require_debug();
     (function detectUnsupportedEnvironment() {
       var looksLikeNode = typeof process !== "undefined";
       var looksLikeBrowser = typeof window !== "undefined" && typeof document !== "undefined";
@@ -111723,7 +111723,7 @@ var require_follow_redirects = __commonJS({
       var currentHost = currentHostHeader || currentUrlParts.host;
       var currentUrl = /^\w+:/.test(location) ? this._currentUrl : url2.format(Object.assign(currentUrlParts, { host: currentHost }));
       var redirectUrl = resolveUrl(location, currentUrl);
-      debug16("redirecting to", redirectUrl.href);
+      debug17("redirecting to", redirectUrl.href);
       this._isRedirect = true;
       spreadUrlObject(redirectUrl, this._options);
       if (redirectUrl.protocol !== currentUrlParts.protocol && redirectUrl.protocol !== "https:" || redirectUrl.host !== currentHost && !isSubdomain(redirectUrl.host, currentHost)) {
@@ -111777,7 +111777,7 @@ var require_follow_redirects = __commonJS({
             options2.hostname = "::1";
           }
           assert5.equal(options2.protocol, protocol, "protocol mismatch");
-          debug16("options", options2);
+          debug17("options", options2);
           return new RedirectableRequest(options2, callback);
         }
         function get(input2, options2, callback) {
@@ -114185,7 +114185,7 @@ var require_yauzl = __commonJS({
 });
 
 // src/main.ts
-var core2 = __toESM(require_core(), 1);
+var core3 = __toESM(require_core(), 1);
 
 // node_modules/puppeteer-core/lib/puppeteer/index.js
 init_index_browser();
@@ -119185,10 +119185,157 @@ async function deleteAssetVersion(assetId, versionId, cookies) {
   );
 }
 
+// src/portal-api.ts
+var core2 = __toESM(require_core(), 1);
+var PORTAL_API = "https://portal-api.cfx.re/api/v1";
+var MAX_CHANGELOG_LENGTH = 1e4;
+var sleep = async (ms) => new Promise((resolve7) => setTimeout(resolve7, ms));
+function portalErrorCode(error2) {
+  if (!axios_default.isAxiosError(error2)) return void 0;
+  const data2 = error2.response?.data;
+  return typeof data2?.code === "string" ? data2.code : void 0;
+}
+async function call(apiKey, method, path15, { body, repeatable, attempts }) {
+  const url2 = `${PORTAL_API}/${path15}`;
+  const config2 = { headers: { "X-Api-Key": apiKey }, timeout: 6e4 };
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = method === "post" ? await axios_default.post(url2, body ?? {}, config2) : method === "delete" ? await axios_default.delete(url2, config2) : await axios_default.get(url2, config2);
+      return response.data;
+    } catch (error2) {
+      const failed = axios_default.isAxiosError(error2);
+      const status = failed ? error2.response?.status : void 0;
+      if (status === 401) {
+        throw new Error(
+          "The Cfx Portal rejected the API key (HTTP 401). Generating a new key on portal.cfx.re \u2192 Assets \u2192 API Keys replaces the old one, so the secret that holds it has to be updated as well."
+        );
+      }
+      const transient = failed && (status === 429 || repeatable && (status === void 0 || status >= 500));
+      if (!transient || attempt >= attempts) throw error2;
+      const delayMs = status === 429 ? Math.min(15e3 * 2 ** (attempt - 1), 12e4) : Math.min(2e3 * 2 ** (attempt - 1), 3e4);
+      core2.warning(
+        `Portal API ${method.toUpperCase()} ${path15} failed (${status ?? "network error"}). Retrying in ${delayMs / 1e3}s \u2014 attempt ${attempt + 1}/${attempts}.`
+      );
+      await sleep(delayMs);
+    }
+  }
+}
+async function checkApiKey(apiKey, attempts) {
+  await call(apiKey, "get", "assets?page=1&size=1", {
+    repeatable: true,
+    attempts
+  });
+}
+async function findAssetIdByName(apiKey, name, attempts) {
+  core2.debug(`Searching asset id for ${name}...`);
+  for (let page = 1; ; page++) {
+    const result = await call(
+      apiKey,
+      "get",
+      `assets?page=${page}&size=100`,
+      { repeatable: true, attempts }
+    );
+    const match = (result.assets ?? []).find((asset) => asset.name === name);
+    if (match) {
+      core2.debug("Found asset id: " + match.id);
+      return match.id.toString();
+    }
+    if (page >= (result.metadata?.total_pages ?? 1)) break;
+  }
+  throw new Error(
+    `No asset named "${name}" belongs to the account of this API key.`
+  );
+}
+async function listVersions(apiKey, assetId, attempts) {
+  core2.debug(`Fetching versions for asset ${assetId}...`);
+  return await call(
+    apiKey,
+    "get",
+    `assets/${assetId}/versions`,
+    { repeatable: true, attempts }
+  );
+}
+async function getVersion(apiKey, assetId, versionId, attempts) {
+  return await call(
+    apiKey,
+    "get",
+    `assets/${assetId}/versions/${versionId}`,
+    { repeatable: true, attempts }
+  );
+}
+async function getVersionStatus(apiKey, assetId, versionId, attempts) {
+  const { status } = await call(
+    apiKey,
+    "get",
+    `assets/${assetId}/versions/${versionId}/status`,
+    { repeatable: true, attempts }
+  );
+  return status;
+}
+async function deleteVersion(apiKey, assetId, versionId, attempts) {
+  core2.info(`Deleting version ${versionId} of asset ${assetId}...`);
+  await call(
+    apiKey,
+    "delete",
+    `assets/${assetId}/versions/${versionId}`,
+    { repeatable: false, attempts }
+  );
+}
+async function createOrResumeVersion(apiKey, assetId, request3, attempts) {
+  try {
+    const created = await call(
+      apiKey,
+      "post",
+      `assets/${assetId}/versions`,
+      { body: request3, repeatable: false, attempts }
+    );
+    return created.id;
+  } catch (error2) {
+    if (portalErrorCode(error2) !== "ASSET_VERSION_ALREADY_EXISTS") throw error2;
+    const versions = await listVersions(apiKey, assetId, attempts);
+    const existing = versions.find((v2) => v2.version === request3.version);
+    if (!existing) throw error2;
+    if (existing.state !== "created") {
+      throw new Error(
+        `Version ${request3.version} is already on the portal (state "${existing.state}"), so nothing was uploaded. If an earlier run of this release failed after its upload, that upload is the one the portal has; otherwise publish under a new version number.`
+      );
+    }
+    core2.info(
+      `Version ${request3.version} already exists on the portal without an archive (state "created"): an earlier run stopped before its upload finished. Continuing with that version (${existing.id}).`
+    );
+    return existing.id;
+  }
+}
+async function beginUpload(apiKey, assetId, versionId, fileSize, attempts) {
+  const { chunks } = await call(
+    apiKey,
+    "post",
+    `assets/${assetId}/versions/${versionId}/upload`,
+    { body: { file_size: fileSize }, repeatable: true, attempts }
+  );
+  if (!Array.isArray(chunks) || chunks.length === 0) {
+    throw new Error("The portal returned no upload chunks for this version.");
+  }
+  return chunks;
+}
+async function finalizeUpload(apiKey, assetId, versionId, parts, attempts) {
+  await call(
+    apiKey,
+    "post",
+    `assets/${assetId}/versions/${versionId}/upload/finalize`,
+    { body: { parts }, repeatable: false, attempts }
+  );
+}
+
 // src/main.ts
 async function run() {
   let browser;
   try {
+    const apiKey = core3.getInput("apiKey").trim();
+    if (apiKey) {
+      await runWithApiKey(apiKey);
+      return;
+    }
     const executablePath3 = await preparePuppeteer();
     browser = await puppeteer_default.launch({
       headless: true,
@@ -119196,22 +119343,22 @@ async function run() {
       args: ["--no-sandbox", "--disable-setuid-sandbox"]
     });
     const page = await browser.newPage();
-    let assetId = core2.getInput("assetId");
-    let assetName = core2.getInput("assetName");
-    let zipPath = core2.getInput("zipPath");
-    const makeZip = core2.getInput("makeZip").toLowerCase() === "true";
-    const skipUpload = core2.getInput("skipUpload").toLowerCase() === "true";
-    const deleteOlderVersions = core2.getInput("deleteOlderVersions").toLowerCase() === "true";
-    const maxRetries = parseInt(core2.getInput("maxRetries"));
+    let assetId = core3.getInput("assetId");
+    let assetName = core3.getInput("assetName");
+    let zipPath = core3.getInput("zipPath");
+    const makeZip = core3.getInput("makeZip").toLowerCase() === "true";
+    const skipUpload = core3.getInput("skipUpload").toLowerCase() === "true";
+    const deleteOlderVersions = core3.getInput("deleteOlderVersions").toLowerCase() === "true";
+    const maxRetries = parseInt(core3.getInput("maxRetries"));
     if (isNaN(maxRetries)) {
       throw new Error("Invalid max retries. Must be a number.");
     }
     if (skipUpload) {
       await loginToPortal(browser, page, maxRetries);
-      core2.info("Skipping upload...");
+      core3.info("Skipping upload...");
       return;
     }
-    const betaInput = core2.getInput("beta").toLowerCase();
+    const betaInput = core3.getInput("beta").toLowerCase();
     let beta = false;
     if (betaInput === "true") {
       beta = true;
@@ -119222,12 +119369,12 @@ async function run() {
     }
     const changelog = await getChangelog(zipPath);
     if (!assetId && !assetName) {
-      core2.debug("No asset id or name provided, using repository name...");
+      core3.debug("No asset id or name provided, using repository name...");
       assetName = basename4(getEnv2("GITHUB_WORKSPACE"));
     }
     const version = await getFxManifestVersion(zipPath);
     await loginToPortal(browser, page, maxRetries);
-    core2.info("Redirected to CFX Portal. Uploading file ...");
+    core3.info("Redirected to CFX Portal. Uploading file ...");
     const cookies = await getCookies(browser);
     if (assetName) {
       assetId = await resolveAssetId(assetName, cookies);
@@ -119242,8 +119389,8 @@ async function run() {
       changelog,
       maxRetries
     );
-    const discordWebhook = core2.getInput("discordWebhook");
-    const escrowTimeout = parseInt(core2.getInput("escrowTimeout"), 10) || 900;
+    const discordWebhook = core3.getInput("discordWebhook");
+    const escrowTimeout = parseInt(core3.getInput("escrowTimeout"), 10) || 900;
     let live = false;
     if (deleteOlderVersions || discordWebhook) {
       live = await waitForLive(
@@ -119254,10 +119401,10 @@ async function run() {
       );
     }
     if (deleteOlderVersions) {
-      core2.info("Deleting older versions ...");
+      core3.info("Deleting older versions ...");
       const keepVersions = Math.max(
         1,
-        parseInt(core2.getInput("keepVersions"), 10) || 1
+        parseInt(core3.getInput("keepVersions"), 10) || 1
       );
       const versions = await getAssetVersions(assetId, cookies);
       const prunable = versions.filter((v2) => v2.id !== uploadedVersionId).sort(
@@ -119282,34 +119429,219 @@ async function run() {
       const status = error2.response?.status;
       const data2 = error2.response?.data;
       const message = error2.message;
-      core2.error(`API Request failed [${status}]: ${message}`);
+      core3.error(`API Request failed [${status}]: ${message}`);
       if (data2) {
-        core2.error(`Response body: ${JSON.stringify(data2, null, 2)}`);
+        core3.error(`Response body: ${JSON.stringify(data2, null, 2)}`);
       }
-      core2.setFailed(
-        data2?.message || data2?.errors || message || "Unknown error"
-      );
+      const detail = data2?.message || data2?.errors || message || "Unknown error";
+      core3.setFailed(data2?.code ? `${data2.code}: ${detail}` : detail);
     } else if (error2 instanceof Error) {
-      core2.setFailed(error2.message);
+      core3.setFailed(error2.message);
     }
   } finally {
     await browser?.close();
   }
 }
-async function deleteVersionWaitingForEscrow(assetId, versionId, cookies) {
+async function runWithApiKey(apiKey) {
+  let assetId = core3.getInput("assetId");
+  let assetName = core3.getInput("assetName");
+  let zipPath = core3.getInput("zipPath");
+  const makeZip = core3.getInput("makeZip").toLowerCase() === "true";
+  const skipUpload = core3.getInput("skipUpload").toLowerCase() === "true";
+  const deleteOlderVersions = core3.getInput("deleteOlderVersions").toLowerCase() === "true";
+  const maxRetries = parseInt(core3.getInput("maxRetries"));
+  if (isNaN(maxRetries)) {
+    throw new Error("Invalid max retries. Must be a number.");
+  }
+  if (skipUpload) {
+    await checkApiKey(apiKey, maxRetries);
+    core3.info("API key accepted. Skipping upload...");
+    return;
+  }
+  const betaInput = core3.getInput("beta").toLowerCase();
+  let beta = false;
+  if (betaInput === "true") {
+    beta = true;
+  } else if (betaInput === "false") {
+    beta = false;
+  } else {
+    beta = await isBetaAsset(zipPath);
+  }
+  const changelog = await getChangelog(zipPath);
+  if (!assetId && !assetName) {
+    core3.debug("No asset id or name provided, using repository name...");
+    assetName = basename4(getEnv2("GITHUB_WORKSPACE"));
+  }
+  const version = await getFxManifestVersion(zipPath);
+  if (assetName) {
+    assetId = await findAssetIdByName(apiKey, assetName, maxRetries);
+  }
+  zipPath = await getZipPath(assetName, zipPath, makeZip);
+  core3.info("Uploading through the Cfx Portal API ...");
+  const uploadedVersionId = await uploadZipWithApiKey(
+    apiKey,
+    zipPath,
+    assetId,
+    beta,
+    version,
+    changelog,
+    maxRetries
+  );
+  const discordWebhook = core3.getInput("discordWebhook");
+  const escrowTimeout = parseInt(core3.getInput("escrowTimeout"), 10) || 900;
+  let live = false;
+  if (deleteOlderVersions || discordWebhook) {
+    live = await waitForActive(
+      apiKey,
+      assetId,
+      uploadedVersionId,
+      version,
+      escrowTimeout,
+      maxRetries
+    );
+  }
+  if (deleteOlderVersions) {
+    core3.info("Deleting older versions ...");
+    const keepVersions = Math.max(
+      1,
+      parseInt(core3.getInput("keepVersions"), 10) || 1
+    );
+    const versions = await listVersions(apiKey, assetId, maxRetries);
+    const prunable = versions.filter((v2) => v2.id !== uploadedVersionId).sort(
+      (a2, b3) => new Date(b3.created_at).getTime() - new Date(a2.created_at).getTime() || b3.id - a2.id
+    ).slice(keepVersions - 1);
+    for (const v2 of prunable) {
+      await deleteVersionWaitingForEscrow(
+        assetId,
+        v2.id,
+        "",
+        async () => deleteVersion(apiKey, assetId, v2.id, maxRetries)
+      );
+    }
+  }
+  if (discordWebhook) {
+    await notifyDiscord(
+      assetId,
+      version,
+      live,
+      discordWebhook,
+      escrowTimeout,
+      changelog
+    );
+  }
+}
+async function uploadZipWithApiKey(apiKey, zipPath, assetId, beta, version, changelog, maxRetries) {
+  const versionId = await createOrResumeVersion(
+    apiKey,
+    assetId,
+    {
+      version,
+      original_file_name: basename4(zipPath),
+      changelog: changelog.slice(0, MAX_CHANGELOG_LENGTH),
+      is_release_candidate: beta
+    },
+    maxRetries
+  );
+  const size = statSync3(zipPath).size;
+  core3.debug(`Total size: ${size}`);
+  const maxRounds = 3;
+  for (let round = 1; ; round++) {
+    const chunks = await beginUpload(
+      apiKey,
+      assetId,
+      versionId,
+      size,
+      maxRetries
+    );
+    try {
+      const uploadedParts = [];
+      for (const chunk of chunks) {
+        uploadedParts.push(
+          await putPartWithRetry(
+            zipPath,
+            {
+              part_number: chunk.part_number,
+              url: chunk.upload_url,
+              byte_range_start: chunk.byte_range_start,
+              byte_range_end: chunk.byte_range_end
+            },
+            maxRetries
+          )
+        );
+        core3.info(`Uploaded part ${uploadedParts.length}/${chunks.length}`);
+      }
+      await finalizeUpload(
+        apiKey,
+        assetId,
+        versionId,
+        uploadedParts,
+        maxRetries
+      );
+      core3.info("Upload completed.");
+      return versionId;
+    } catch (error2) {
+      const expiredUrl = axios_default.isAxiosError(error2) && error2.response?.status === 403 && !String(error2.config?.url ?? "").startsWith(PORTAL_API);
+      if (!expiredUrl || round >= maxRounds) throw error2;
+      core3.warning(
+        `Storage refused a chunk with 403, which is how an expired upload URL answers. Beginning the upload again for fresh URLs \u2014 round ${round + 1}/${maxRounds}.`
+      );
+    }
+  }
+}
+async function waitForActive(apiKey, assetId, versionId, version, timeoutSeconds, maxRetries) {
+  const delayMs = 15e3;
+  const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1e3;
+  core3.info("Waiting for the new version to clear escrow ...");
+  for (; ; ) {
+    let state;
+    try {
+      state = await getVersionStatus(
+        apiKey,
+        assetId,
+        versionId,
+        maxRetries
+      );
+      core3.info(`Escrow poll: uploaded state="${state}"`);
+    } catch (error2) {
+      core3.warning(
+        `Escrow poll failed, will ask again: ${error2 instanceof Error ? error2.message : String(error2)}`
+      );
+    }
+    if (state === "active") return true;
+    if (state === "invalid") {
+      let reasons = "the portal gave no reason";
+      try {
+        const details = await getVersion(
+          apiKey,
+          assetId,
+          versionId,
+          maxRetries
+        );
+        if (details.errors) reasons = JSON.stringify(details.errors);
+      } catch {
+      }
+      throw new Error(
+        `The portal rejected version ${version} while processing it (state "invalid"): ${reasons}`
+      );
+    }
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve7) => setTimeout(resolve7, delayMs));
+  }
+}
+async function deleteVersionWaitingForEscrow(assetId, versionId, cookies, remove = async () => deleteAssetVersion(assetId, versionId, cookies)) {
   const maxAttempts = 40;
   const delayMs = 15e3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      await deleteAssetVersion(assetId, versionId, cookies);
+      await remove();
       return;
     } catch (error2) {
       const body = axios_default.isAxiosError(error2) ? `${JSON.stringify(error2.response?.data ?? "")} ${error2.message}` : "";
-      const isEscrowGuard = axios_default.isAxiosError(error2) && error2.response?.status === 409 && /last version/i.test(body);
+      const isEscrowGuard = axios_default.isAxiosError(error2) && (error2.response?.status === 409 && /last version/i.test(body) || portalErrorCode(error2) === "LAST_ACTIVE_ASSET_VERSION");
       if (!isEscrowGuard || attempt === maxAttempts) {
         throw error2;
       }
-      core2.info(
+      core3.info(
         `New version still in escrow; portal will not drop the last old version yet. Waiting ${delayMs / 1e3}s before retrying delete of version ${versionId} (attempt ${attempt}/${maxAttempts})...`
       );
       await new Promise((resolve7) => setTimeout(resolve7, delayMs));
@@ -119320,14 +119652,14 @@ async function waitForLive(assetId, uploadedVersionId, cookies, timeoutSeconds) 
   try {
     const delayMs = 15e3;
     const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1e3;
-    core2.info("Waiting for the new version to clear escrow ...");
+    core3.info("Waiting for the new version to clear escrow ...");
     for (; ; ) {
       const versions = await getAssetVersions(assetId, cookies);
       const mine = versions.find((v2) => v2.id === uploadedVersionId);
       const reference = versions.filter((v2) => v2.id !== uploadedVersionId).sort(
         (a2, b3) => new Date(b3.created_at).getTime() - new Date(a2.created_at).getTime()
       )[0];
-      core2.info(
+      core3.info(
         `Escrow poll: uploaded state="${mine?.state ?? "n/a"}", reference live state="${reference?.state ?? "n/a"}"`
       );
       if (mine && reference && mine.state === reference.state) return true;
@@ -119335,7 +119667,7 @@ async function waitForLive(assetId, uploadedVersionId, cookies, timeoutSeconds) 
       await new Promise((resolve7) => setTimeout(resolve7, delayMs));
     }
   } catch (error2) {
-    core2.warning(
+    core3.warning(
       `Escrow wait skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
     );
     return false;
@@ -119348,7 +119680,7 @@ async function changelogButton(webhook) {
       { timeout: 1e4 }
     );
     if (!data2 || !data2.application_id) {
-      core2.info(
+      core3.info(
         "Discord webhook is not application-owned; go-live message will have no changelog button."
       );
       return [];
@@ -119368,7 +119700,7 @@ async function changelogButton(webhook) {
       }
     ];
   } catch (error2) {
-    core2.info(
+    core3.info(
       `Could not inspect the Discord webhook (${error2 instanceof Error ? error2.message : String(error2)}); no changelog button.`
     );
     return [];
@@ -119418,17 +119750,17 @@ ${notes}` : status;
       } catch (error2) {
         if (!axios_default.isAxiosError(error2) || error2.response?.status !== 400)
           throw error2;
-        core2.warning(
+        core3.warning(
           "Discord refused the changelog button (400); posting the go-live message without it."
         );
         await axios_default.post(webhook, { embeds: [embed] });
       }
     }
-    core2.info(
+    core3.info(
       live ? "Discord: notified that the version is live." : "Discord: notified that escrow is still processing."
     );
   } catch (error2) {
-    core2.warning(
+    core3.warning(
       `Discord notification skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
     );
   }
@@ -119440,7 +119772,7 @@ async function loginToPortal(browser, page, maxRetries) {
     waitUntil: "networkidle0"
   });
   if (page.url().includes("portal.cfx.re")) {
-    core2.info("Redirected to CFX Portal.");
+    core3.info("Redirected to CFX Portal.");
     return;
   }
   throw new Error("Redirect failed. Make sure the provided Cookie is valid.");
@@ -119451,22 +119783,22 @@ async function getRedirectUrl(page, maxRetries) {
   let redirectUrl = null;
   while (!loaded && attempt < maxRetries) {
     try {
-      core2.info("Navigating to SSO URL ...");
+      core3.info("Navigating to SSO URL ...");
       await page.goto(getUrl("SSO"), {
         waitUntil: "networkidle0"
       });
-      core2.info("Navigated to SSO URL. Parsing response body ...");
+      core3.info("Navigated to SSO URL. Parsing response body ...");
       const responseBody = await page.evaluate(
         () => JSON.parse(document.body.innerText)
       );
-      core2.debug("Parsed response body.");
+      core3.debug("Parsed response body.");
       redirectUrl = responseBody.url;
-      core2.info("Redirected to Forum Origin ...");
+      core3.info("Redirected to Forum Origin ...");
       const forumUrl = new URL(redirectUrl).origin;
       await page.goto(forumUrl);
       loaded = true;
     } catch {
-      core2.info(`Failed to navigate to SSO URL. Retrying in 1 seconds...`);
+      core3.info(`Failed to navigate to SSO URL. Retrying in 1 seconds...`);
       await new Promise((resolve7) => setTimeout(resolve7, 1e3));
       attempt++;
     }
@@ -119479,10 +119811,10 @@ async function getRedirectUrl(page, maxRetries) {
   return redirectUrl;
 }
 async function setForumCookie(browser, page) {
-  core2.info("Setting cookies ...");
+  core3.info("Setting cookies ...");
   await browser.setCookie({
     name: "_t",
-    value: core2.getInput("cookie"),
+    value: core3.getInput("cookie"),
     domain: "forum.cfx.re",
     path: "/",
     expires: -1,
@@ -119490,7 +119822,7 @@ async function setForumCookie(browser, page) {
     secure: true
   });
   await page.evaluate(() => document.write("Cookie" + document.cookie));
-  core2.info("Cookies set. Following redirect...");
+  core3.info("Cookies set. Following redirect...");
 }
 async function getCookies(browser) {
   return await browser.cookies().then(
@@ -119498,9 +119830,9 @@ async function getCookies(browser) {
   );
 }
 async function getZipPath(assetName, zipPath, makeZip) {
-  core2.debug("Zip path: " + JSON.stringify(zipPath));
+  core3.debug("Zip path: " + JSON.stringify(zipPath));
   if (zipPath.length > 0) {
-    core2.debug("Using provided zip path.");
+    core3.debug("Using provided zip path.");
     return zipPath;
   }
   if (!makeZip && zipPath.length == 0) {
@@ -119508,7 +119840,7 @@ async function getZipPath(assetName, zipPath, makeZip) {
       "Either zipPath or makeZip must be provided to upload a file."
     );
   }
-  core2.info("Creating zip file ...");
+  core3.info("Creating zip file ...");
   deleteIfExists(".git/");
   deleteIfExists(".github/");
   deleteIfExists(".vscode/");
@@ -119516,11 +119848,11 @@ async function getZipPath(assetName, zipPath, makeZip) {
 }
 async function startReupload(zipPath, assetId, cookies, beta, version, changelog) {
   const originalFileName = basename4(zipPath);
-  core2.info("Starting upload ...");
-  core2.debug(`Original file name: ${originalFileName}`);
-  core2.debug(`Beta: ${beta}`);
-  core2.debug(`Version: ${version}`);
-  core2.debug(`Changelog: ${changelog}`);
+  core3.info("Starting upload ...");
+  core3.debug(`Original file name: ${originalFileName}`);
+  core3.debug(`Beta: ${beta}`);
+  core3.debug(`Version: ${version}`);
+  core3.debug(`Changelog: ${changelog}`);
   const reUploadResponse = await axios_default.post(
     getUrl("REUPLOAD", { id: assetId }),
     {
@@ -119537,7 +119869,7 @@ async function startReupload(zipPath, assetId, cookies, beta, version, changelog
     }
   );
   if (reUploadResponse.data.errors) {
-    core2.debug(JSON.stringify(reUploadResponse.data.errors));
+    core3.debug(JSON.stringify(reUploadResponse.data.errors));
     throw new Error(
       "Failed to re-upload file. See debug logs for more information."
     );
@@ -119554,7 +119886,7 @@ async function uploadZip(zipPath, assetId, cookies, beta, version, changelog, ma
     changelog
   );
   const size = statSync3(zipPath).size;
-  core2.debug(`Total size: ${size}`);
+  core3.debug(`Total size: ${size}`);
   const beginResponse = await axios_default.post(
     getUrl("BEGIN_UPLOAD", { id: assetIdReupload, version_id: versionId }),
     { size },
@@ -119571,9 +119903,9 @@ async function uploadZip(zipPath, assetId, cookies, beta, version, changelog, ma
   const uploadedParts = [];
   for (const part of parts) {
     uploadedParts.push(await putPartWithRetry(zipPath, part, maxRetries));
-    core2.info(`Uploaded part ${uploadedParts.length}/${parts.length}`);
+    core3.info(`Uploaded part ${uploadedParts.length}/${parts.length}`);
   }
-  await finalizeUpload(assetIdReupload, versionId, uploadedParts, cookies);
+  await finalizeUpload2(assetIdReupload, versionId, uploadedParts, cookies);
   return versionId;
 }
 async function putPartWithRetry(zipPath, part, maxRetries) {
@@ -119617,7 +119949,7 @@ async function putPartWithRetry(zipPath, part, maxRetries) {
       }
       const delayMs = Math.min(2e3 * 2 ** (attempt - 1), 3e4);
       const reason = status ?? (error2 instanceof Error ? error2.message : "network error");
-      core2.warning(
+      core3.warning(
         `Part ${part_number} failed (${reason}). Retrying in ${delayMs / 1e3}s \u2014 attempt ${attempt + 1}/${maxRetries}.`
       );
       await new Promise((resolve7) => setTimeout(resolve7, delayMs));
@@ -119625,7 +119957,7 @@ async function putPartWithRetry(zipPath, part, maxRetries) {
   }
   throw lastError;
 }
-async function finalizeUpload(assetId, versionId, uploadedParts, cookies) {
+async function finalizeUpload2(assetId, versionId, uploadedParts, cookies) {
   await axios_default.post(
     getUrl("FINALIZE_UPLOAD", { id: assetId, version_id: versionId }),
     { uploaded_parts: uploadedParts },
@@ -119635,7 +119967,7 @@ async function finalizeUpload(assetId, versionId, uploadedParts, cookies) {
       }
     }
   );
-  core2.info("Upload completed.");
+  core3.info("Upload completed.");
 }
 
 // src/index.ts

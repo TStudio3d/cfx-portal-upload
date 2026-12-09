@@ -25,6 +25,7 @@ import {
   getAssetVersions,
   deleteAssetVersion
 } from './utils.js'
+import * as portal from './portal-api.js'
 
 /**
  * The main function for the action.
@@ -34,6 +35,18 @@ export async function run(): Promise<void> {
   let browser: Browser | undefined
 
   try {
+    // With an API key the whole release goes through the official Portal API:
+    // a header on plain HTTPS requests. No Chrome, no forum session, no SSO
+    // redirect — the step that timed out tstudio_cafe_marina v1.0.2 on
+    // 2026-12-09 does not exist on this path. Without a key the cookie login
+    // below still works exactly as before.
+    const apiKey = core.getInput('apiKey').trim()
+
+    if (apiKey) {
+      await runWithApiKey(apiKey)
+      return
+    }
+
     const executablePath = await preparePuppeteer()
 
     browser = await puppeteer.launch({
@@ -170,6 +183,8 @@ export async function run(): Promise<void> {
       type ErrorData = {
         message?: string
         errors?: string
+        // The official Portal API names its failures: { code, message, fields }.
+        code?: string
       }
 
       const status = error.response?.status
@@ -181,14 +196,315 @@ export async function run(): Promise<void> {
         core.error(`Response body: ${JSON.stringify(data, null, 2)}`)
       }
 
-      core.setFailed(
-        data?.message || data?.errors || message || 'Unknown error'
-      )
+      const detail = data?.message || data?.errors || message || 'Unknown error'
+
+      core.setFailed(data?.code ? `${data.code}: ${detail}` : detail)
     } else if (error instanceof Error) {
       core.setFailed(error.message)
     }
   } finally {
     await browser?.close()
+  }
+}
+
+/**
+ * The release through the official Cfx Portal API, authenticated with an API
+ * key: create the version, upload the archive in the chunks the portal hands
+ * out, finalize, wait for escrow, prune, notify. Same inputs and same order as
+ * the cookie path in run(); only the way of talking to the portal differs.
+ * @param apiKey the account's Portal API key
+ */
+async function runWithApiKey(apiKey: string): Promise<void> {
+  let assetId = core.getInput('assetId')
+  let assetName = core.getInput('assetName')
+
+  let zipPath = core.getInput('zipPath')
+  const makeZip = core.getInput('makeZip').toLowerCase() === 'true'
+  const skipUpload = core.getInput('skipUpload').toLowerCase() === 'true'
+  const deleteOlderVersions =
+    core.getInput('deleteOlderVersions').toLowerCase() === 'true'
+
+  const maxRetries = parseInt(core.getInput('maxRetries'))
+
+  if (isNaN(maxRetries)) {
+    throw new Error('Invalid max retries. Must be a number.')
+  }
+
+  if (skipUpload) {
+    await portal.checkApiKey(apiKey, maxRetries)
+    core.info('API key accepted. Skipping upload...')
+    return
+  }
+
+  const betaInput = core.getInput('beta').toLowerCase()
+  let beta = false
+
+  if (betaInput === 'true') {
+    beta = true
+  } else if (betaInput === 'false') {
+    beta = false
+  } else {
+    beta = await isBetaAsset(zipPath)
+  }
+
+  const changelog = await getChangelog(zipPath)
+
+  // No asset id or name provided, using the repository name
+  if (!assetId && !assetName) {
+    core.debug('No asset id or name provided, using repository name...')
+    assetName = basename(getEnv('GITHUB_WORKSPACE'))
+  }
+
+  const version = await getFxManifestVersion(zipPath)
+
+  if (assetName) {
+    assetId = await portal.findAssetIdByName(apiKey, assetName, maxRetries)
+  }
+
+  zipPath = await getZipPath(assetName, zipPath, makeZip)
+
+  core.info('Uploading through the Cfx Portal API ...')
+  const uploadedVersionId = await uploadZipWithApiKey(
+    apiKey,
+    zipPath,
+    assetId,
+    beta,
+    version,
+    changelog,
+    maxRetries
+  )
+
+  const discordWebhook = core.getInput('discordWebhook')
+  const escrowTimeout = parseInt(core.getInput('escrowTimeout'), 10) || 900
+
+  // Escrow first, prune second — the order run() explains.
+  let live = false
+  if (deleteOlderVersions || discordWebhook) {
+    live = await waitForActive(
+      apiKey,
+      assetId,
+      uploadedVersionId,
+      version,
+      escrowTimeout,
+      maxRetries
+    )
+  }
+
+  if (deleteOlderVersions) {
+    core.info('Deleting older versions ...')
+
+    const keepVersions = Math.max(
+      1,
+      parseInt(core.getInput('keepVersions'), 10) || 1
+    )
+
+    const versions = await portal.listVersions(apiKey, assetId, maxRetries)
+    const prunable = versions
+      .filter(v => v.id !== uploadedVersionId)
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime() ||
+          b.id - a.id
+      )
+      .slice(keepVersions - 1)
+
+    for (const v of prunable) {
+      await deleteVersionWaitingForEscrow(assetId, v.id, '', async () =>
+        portal.deleteVersion(apiKey, assetId, v.id, maxRetries)
+      )
+    }
+  }
+
+  if (discordWebhook) {
+    await notifyDiscord(
+      assetId,
+      version,
+      live,
+      discordWebhook,
+      escrowTimeout,
+      changelog
+    )
+  }
+}
+
+/**
+ * Uploads the archive through the official Portal API and returns the id of
+ * the version it now belongs to.
+ *
+ * The chunks go straight to storage, each to its own pre-signed URL, one after
+ * another (a part takes about a third of a second from a runner; a 1 GiB
+ * archive is 128 of them). Those URLs are short-lived. Storage answers an
+ * expired one with 403, and the reference's remedy is to begin the upload
+ * again for a fresh set — so that is what happens, twice at most, before the
+ * failure is passed on.
+ * @param apiKey the account's Portal API key
+ * @param zipPath
+ * @param assetId
+ * @param beta whether to publish as a release candidate
+ * @param version version string from fxmanifest.lua
+ * @param changelog
+ * @param maxRetries attempts per chunk and per portal request
+ * @returns {Promise<number>} the uploaded version id
+ */
+async function uploadZipWithApiKey(
+  apiKey: string,
+  zipPath: string,
+  assetId: string,
+  beta: boolean,
+  version: string,
+  changelog: string,
+  maxRetries: number
+): Promise<number> {
+  const versionId = await portal.createOrResumeVersion(
+    apiKey,
+    assetId,
+    {
+      version,
+      original_file_name: basename(zipPath),
+      changelog: changelog.slice(0, portal.MAX_CHANGELOG_LENGTH),
+      is_release_candidate: beta
+    },
+    maxRetries
+  )
+
+  const size = statSync(zipPath).size
+  core.debug(`Total size: ${size}`)
+
+  const maxRounds = 3
+
+  for (let round = 1; ; round++) {
+    const chunks = await portal.beginUpload(
+      apiKey,
+      assetId,
+      versionId,
+      size,
+      maxRetries
+    )
+
+    try {
+      const uploadedParts: UploadedPart[] = []
+
+      for (const chunk of chunks) {
+        uploadedParts.push(
+          await putPartWithRetry(
+            zipPath,
+            {
+              part_number: chunk.part_number,
+              url: chunk.upload_url,
+              byte_range_start: chunk.byte_range_start,
+              byte_range_end: chunk.byte_range_end
+            },
+            maxRetries
+          )
+        )
+
+        core.info(`Uploaded part ${uploadedParts.length}/${chunks.length}`)
+      }
+
+      await portal.finalizeUpload(
+        apiKey,
+        assetId,
+        versionId,
+        uploadedParts,
+        maxRetries
+      )
+
+      core.info('Upload completed.')
+      return versionId
+    } catch (error) {
+      const expiredUrl =
+        axios.isAxiosError(error) &&
+        error.response?.status === 403 &&
+        !String(error.config?.url ?? '').startsWith(portal.PORTAL_API)
+
+      if (!expiredUrl || round >= maxRounds) throw error
+
+      core.warning(
+        `Storage refused a chunk with 403, which is how an expired upload URL ` +
+          `answers. Beginning the upload again for fresh URLs — round ` +
+          `${round + 1}/${maxRounds}.`
+      )
+    }
+  }
+}
+
+/**
+ * Waits for the uploaded version to become `active`, by asking the portal for
+ * that version's own state.
+ *
+ * The cookie path has to infer "live" by comparing the new version with an
+ * older one (see waitForLive), which goes wrong whenever that older version is
+ * itself unfinished. The official API has a status endpoint, so there is
+ * nothing to infer: `active` is live, `invalid` is rejected.
+ *
+ * A rejected version fails the release, with the portal's reasons: customers
+ * cannot download it, and saying anything else would be a false go-live. A poll
+ * that merely fails to get through is different — the upload has succeeded by
+ * then, so it is logged and tried again until the time is up.
+ * @param apiKey the account's Portal API key
+ * @param assetId
+ * @param versionId the uploaded version
+ * @param version version string, for the messages
+ * @param timeoutSeconds max seconds to wait
+ * @param maxRetries attempts per portal request
+ * @returns Whether the version was confirmed active within the timeout.
+ * @throws If the portal marks the version invalid.
+ */
+async function waitForActive(
+  apiKey: string,
+  assetId: string,
+  versionId: number,
+  version: string,
+  timeoutSeconds: number,
+  maxRetries: number
+): Promise<boolean> {
+  // The reference asks for 10 to 30 seconds between status requests.
+  const delayMs = 15000
+  const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1000
+
+  core.info('Waiting for the new version to clear escrow ...')
+  for (;;) {
+    let state: string | undefined
+
+    try {
+      state = await portal.getVersionStatus(
+        apiKey,
+        assetId,
+        versionId,
+        maxRetries
+      )
+      core.info(`Escrow poll: uploaded state="${state}"`)
+    } catch (error) {
+      core.warning(
+        `Escrow poll failed, will ask again: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+
+    if (state === 'active') return true
+
+    if (state === 'invalid') {
+      let reasons = 'the portal gave no reason'
+
+      try {
+        const details = await portal.getVersion(
+          apiKey,
+          assetId,
+          versionId,
+          maxRetries
+        )
+        if (details.errors) reasons = JSON.stringify(details.errors)
+      } catch {
+        // The verdict stands without the reasons.
+      }
+
+      throw new Error(
+        `The portal rejected version ${version} while processing it ` +
+          `(state "invalid"): ${reasons}`
+      )
+    }
+
+    if (Date.now() >= deadline) return false
+    await new Promise(resolve => setTimeout(resolve, delayMs))
   }
 }
 
@@ -209,23 +525,30 @@ export async function run(): Promise<void> {
 async function deleteVersionWaitingForEscrow(
   assetId: string,
   versionId: number,
-  cookies: string
+  cookies: string,
+  // The API-key path deletes through the official API instead; the waiting
+  // around it is the same.
+  remove: () => Promise<void> = async () =>
+    deleteAssetVersion(assetId, versionId, cookies)
 ): Promise<void> {
   const maxAttempts = 40
   const delayMs = 15000
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      await deleteAssetVersion(assetId, versionId, cookies)
+      await remove()
       return
     } catch (error) {
       const body = axios.isAxiosError(error)
         ? `${JSON.stringify(error.response?.data ?? '')} ${error.message}`
         : ''
+      // The same guard under two names: the website's session API answers 409
+      // "cannot delete last version", the official API 400
+      // LAST_ACTIVE_ASSET_VERSION.
       const isEscrowGuard =
         axios.isAxiosError(error) &&
-        error.response?.status === 409 &&
-        /last version/i.test(body)
+        ((error.response?.status === 409 && /last version/i.test(body)) ||
+          portal.portalErrorCode(error) === 'LAST_ACTIVE_ASSET_VERSION')
 
       if (!isEscrowGuard || attempt === maxAttempts) {
         throw error
