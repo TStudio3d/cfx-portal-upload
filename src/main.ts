@@ -26,6 +26,35 @@ import {
   deleteAssetVersion
 } from './utils.js'
 import * as portal from './portal-api.js'
+import { releaseCardFromInputs } from './release-card.js'
+
+/**
+ * Outputs the shared release workflow reads when it explains a failure on the
+ * release card: where the action got to (`stage`), what broke (`error`), and
+ * what reached the portal (`version_id`). The numbers feed the card too.
+ *
+ * `stage` is overwritten as the run moves on, so after a failure it names the
+ * step that failed: prepare, login, create-version, upload, escrow, prune,
+ * done.
+ * @param name
+ * @param value
+ */
+function report(name: string, value: string | number | boolean): void {
+  // Diagnostics only: a missing GITHUB_OUTPUT file must never be what fails a
+  // release.
+  try {
+    core.setOutput(name, String(value))
+  } catch (error) {
+    core.debug(
+      `Could not set output ${name}: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+}
+
+/** Seconds since `start` (a Date.now() value), rounded. */
+function secondsSince(start: number): number {
+  return Math.round((Date.now() - start) / 1000)
+}
 
 /**
  * The main function for the action.
@@ -41,6 +70,8 @@ export async function run(): Promise<void> {
     // 2026-12-09 does not exist on this path. Without a key the cookie login
     // below still works exactly as before.
     const apiKey = core.getInput('apiKey').trim()
+    report('upload_path', apiKey ? 'api' : 'cookie')
+    report('stage', 'prepare')
 
     if (apiKey) {
       await runWithApiKey(apiKey)
@@ -100,6 +131,7 @@ export async function run(): Promise<void> {
 
     const version = await getFxManifestVersion(zipPath)
 
+    report('stage', 'login')
     await loginToPortal(browser, page, maxRetries)
 
     core.info('Redirected to CFX Portal. Uploading file ...')
@@ -110,6 +142,19 @@ export async function run(): Promise<void> {
     }
 
     zipPath = await getZipPath(assetName, zipPath, makeZip)
+
+    const card = releaseCardFromInputs({
+      version,
+      assetId,
+      notes: changelog,
+      path: 'cookie'
+    })
+    const zipBytes = statSync(zipPath).size
+    report('zip_bytes', zipBytes)
+    await card?.uploading(zipBytes)
+
+    report('stage', 'upload')
+    const uploadStart = Date.now()
     const uploadedVersionId = await uploadZip(
       zipPath,
       assetId,
@@ -119,6 +164,10 @@ export async function run(): Promise<void> {
       changelog,
       maxRetries
     )
+    const uploadSeconds = secondsSince(uploadStart)
+    report('version_id', uploadedVersionId)
+    report('upload_seconds', uploadSeconds)
+    await card?.escrow(uploadSeconds)
 
     const discordWebhook = core.getInput('discordWebhook')
     const escrowTimeout = parseInt(core.getInput('escrowTimeout'), 10) || 900
@@ -133,15 +182,27 @@ export async function run(): Promise<void> {
     // is the whole reason deleteVersionWaitingForEscrow has to retry a 409. By
     // this point that guard is a safety net rather than the normal path.
     let live = false
+    report('stage', 'escrow')
+    const escrowStart = Date.now()
     if (deleteOlderVersions || discordWebhook) {
       live = await waitForLive(
         assetId,
         uploadedVersionId,
         cookies,
-        escrowTimeout
+        escrowTimeout,
+        async waited => card?.tick(waited)
       )
     }
+    const escrowSeconds = secondsSince(escrowStart)
+    report('live', live)
+    report('escrow_seconds', escrowSeconds)
 
+    // The card's last word comes before the prune: whether the version is live
+    // is settled now, and a slow prune (it waits out the escrow guard) must not
+    // hold the news back.
+    await card?.finish(live, escrowSeconds, escrowTimeout)
+
+    report('stage', 'prune')
     if (deleteOlderVersions) {
       core.info('Deleting older versions ...')
 
@@ -167,17 +228,7 @@ export async function run(): Promise<void> {
         await deleteVersionWaitingForEscrow(assetId, v.id, cookies)
       }
     }
-
-    if (discordWebhook) {
-      await notifyDiscord(
-        assetId,
-        version,
-        live,
-        discordWebhook,
-        escrowTimeout,
-        changelog
-      )
-    }
+    report('stage', 'done')
   } catch (error) {
     if (axios.isAxiosError(error)) {
       type ErrorData = {
@@ -197,9 +248,12 @@ export async function run(): Promise<void> {
       }
 
       const detail = data?.message || data?.errors || message || 'Unknown error'
+      const text = data?.code ? `${data.code}: ${detail}` : detail
 
-      core.setFailed(data?.code ? `${data.code}: ${detail}` : detail)
+      report('error', `[${status ?? 'no response'}] ${text}`)
+      core.setFailed(text)
     } else if (error instanceof Error) {
+      report('error', error.message)
       core.setFailed(error.message)
     }
   } finally {
@@ -263,7 +317,18 @@ async function runWithApiKey(apiKey: string): Promise<void> {
 
   zipPath = await getZipPath(assetName, zipPath, makeZip)
 
+  const card = releaseCardFromInputs({
+    version,
+    assetId,
+    notes: changelog,
+    path: 'api'
+  })
+  const zipBytes = statSync(zipPath).size
+  report('zip_bytes', zipBytes)
+  await card?.uploading(zipBytes)
+
   core.info('Uploading through the Cfx Portal API ...')
+  const uploadStart = Date.now()
   const uploadedVersionId = await uploadZipWithApiKey(
     apiKey,
     zipPath,
@@ -273,12 +338,17 @@ async function runWithApiKey(apiKey: string): Promise<void> {
     changelog,
     maxRetries
   )
+  const uploadSeconds = secondsSince(uploadStart)
+  report('upload_seconds', uploadSeconds)
+  await card?.escrow(uploadSeconds)
 
   const discordWebhook = core.getInput('discordWebhook')
   const escrowTimeout = parseInt(core.getInput('escrowTimeout'), 10) || 900
 
   // Escrow first, prune second — the order run() explains.
   let live = false
+  report('stage', 'escrow')
+  const escrowStart = Date.now()
   if (deleteOlderVersions || discordWebhook) {
     live = await waitForActive(
       apiKey,
@@ -286,10 +356,18 @@ async function runWithApiKey(apiKey: string): Promise<void> {
       uploadedVersionId,
       version,
       escrowTimeout,
-      maxRetries
+      maxRetries,
+      async waited => card?.tick(waited)
     )
   }
+  const escrowSeconds = secondsSince(escrowStart)
+  report('live', live)
+  report('escrow_seconds', escrowSeconds)
 
+  // Before the prune, for the reason run() gives.
+  await card?.finish(live, escrowSeconds, escrowTimeout)
+
+  report('stage', 'prune')
   if (deleteOlderVersions) {
     core.info('Deleting older versions ...')
 
@@ -314,17 +392,7 @@ async function runWithApiKey(apiKey: string): Promise<void> {
       )
     }
   }
-
-  if (discordWebhook) {
-    await notifyDiscord(
-      assetId,
-      version,
-      live,
-      discordWebhook,
-      escrowTimeout,
-      changelog
-    )
-  }
+  report('stage', 'done')
 }
 
 /**
@@ -355,6 +423,7 @@ async function uploadZipWithApiKey(
   changelog: string,
   maxRetries: number
 ): Promise<number> {
+  report('stage', 'create-version')
   const versionId = await portal.createOrResumeVersion(
     apiKey,
     assetId,
@@ -366,6 +435,10 @@ async function uploadZipWithApiKey(
     },
     maxRetries
   )
+  // From here a version exists on the portal: a failure now leaves it open in
+  // state `created`, which a re-run resumes. The failure card says so.
+  report('version_id', versionId)
+  report('stage', 'upload')
 
   const size = statSync(zipPath).size
   core.debug(`Total size: ${size}`)
@@ -447,6 +520,8 @@ async function uploadZipWithApiKey(
  * @param version version string, for the messages
  * @param timeoutSeconds max seconds to wait
  * @param maxRetries attempts per portal request
+ * @param onTick called after every poll that is not the last, with the seconds
+ *   waited so far (the release card throttles its own refreshes)
  * @returns Whether the version was confirmed active within the timeout.
  * @throws If the portal marks the version invalid.
  */
@@ -456,11 +531,13 @@ async function waitForActive(
   versionId: number,
   version: string,
   timeoutSeconds: number,
-  maxRetries: number
+  maxRetries: number,
+  onTick?: (waitedSeconds: number) => Promise<void>
 ): Promise<boolean> {
   // The reference asks for 10 to 30 seconds between status requests.
   const delayMs = 15000
-  const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1000
+  const start = Date.now()
+  const deadline = start + Math.max(0, timeoutSeconds) * 1000
 
   core.info('Waiting for the new version to clear escrow ...')
   for (;;) {
@@ -504,6 +581,7 @@ async function waitForActive(
     }
 
     if (Date.now() >= deadline) return false
+    await onTick?.(secondsSince(start))
     await new Promise(resolve => setTimeout(resolve, delayMs))
   }
 }
@@ -583,17 +661,21 @@ async function deleteVersionWaitingForEscrow(
  * @param uploadedVersionId
  * @param cookies
  * @param timeoutSeconds max seconds to wait for escrow to clear
+ * @param onTick called after every poll that is not the last, with the seconds
+ *   waited so far
  * @returns Whether escrow was confirmed cleared within the timeout.
  */
 async function waitForLive(
   assetId: string,
   uploadedVersionId: number,
   cookies: string,
-  timeoutSeconds: number
+  timeoutSeconds: number,
+  onTick?: (waitedSeconds: number) => Promise<void>
 ): Promise<boolean> {
   try {
     const delayMs = 15000
-    const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1000
+    const start = Date.now()
+    const deadline = start + Math.max(0, timeoutSeconds) * 1000
 
     core.info('Waiting for the new version to clear escrow ...')
     for (;;) {
@@ -613,6 +695,7 @@ async function waitForLive(
 
       if (mine && reference && mine.state === reference.state) return true
       if (Date.now() >= deadline) return false
+      await onTick?.(secondsSince(start))
       await new Promise(resolve => setTimeout(resolve, delayMs))
     }
   } catch (error) {
@@ -622,145 +705,6 @@ async function waitForLive(
       `Escrow wait skipped (non-fatal): ${error instanceof Error ? error.message : String(error)}`
     )
     return false
-  }
-}
-
-/**
- * The action row for the go-live message, or nothing.
- *
- * Discord delivers a custom_id button's clicks to the application that owns
- * the webhook, and refuses such a button on a webhook nobody owns (one created
- * in the channel settings). GET on the webhook URL answers with the webhook
- * object; `application_id` is set only for the owned kind. Any doubt — a
- * failed GET, an unexpected shape — means no button, never a failed post.
- *
- * The custom_id is a fixed string on purpose: the bot reads repo, version and
- * notes from the embed it is attached to, so the button carries no state and
- * the two sides cannot drift apart over what it means.
- * @param webhook Discord webhook URL
- */
-async function changelogButton(webhook: string): Promise<unknown[]> {
-  try {
-    const { data } = await axios.get<{ application_id?: string | null }>(
-      webhook,
-      { timeout: 10_000 }
-    )
-    if (!data || !data.application_id) {
-      core.info(
-        'Discord webhook is not application-owned; go-live message will have no changelog button.'
-      )
-      return []
-    }
-    return [
-      {
-        type: 1,
-        components: [
-          {
-            type: 2,
-            style: 1,
-            label: 'Post to #changelog',
-            custom_id: 'changelog:post',
-            emoji: { name: '📣' }
-          }
-        ]
-      }
-    ]
-  } catch (error) {
-    core.info(
-      `Could not inspect the Discord webhook (${error instanceof Error ? error.message : String(error)}); no changelog button.`
-    )
-    return []
-  }
-}
-
-/**
- * Posts the upload result to a Discord webhook. Best-effort: any failure is
- * logged as a warning and never fails the release.
- * @param assetId
- * @param version
- * @param live Whether escrow was confirmed cleared by waitForLive.
- * @param webhook Discord webhook URL (base URL, without the /github suffix)
- * @param timeoutSeconds the escrow budget, quoted when it was not confirmed
- * @param changelog release notes to show in the embed body, if any
- */
-async function notifyDiscord(
-  assetId: string,
-  version: string,
-  live: boolean,
-  webhook: string,
-  timeoutSeconds: number,
-  changelog?: string
-): Promise<void> {
-  try {
-    const repo = process.env.GITHUB_REPOSITORY || ''
-    const name = repo.split('/').pop() || `asset ${assetId}`
-
-    const status = live
-      ? 'This version is now live on the Cfx.re portal.'
-      : `Uploaded to the Cfx.re portal — still clearing escrow ` +
-        `(not confirmed live within ${timeoutSeconds}s).`
-
-    // Discord embed limits: title 256, description 4096, field value 1024.
-    const notes = (changelog ?? '').trim()
-    let description = notes ? `${status}\n\n${notes}` : status
-    if (description.length > 4000)
-      description = `${description.slice(0, 4000)}\n…`
-
-    const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com'
-    const tag = process.env.GITHUB_REF_NAME || ''
-
-    const embed: Record<string, unknown> = {
-      title: `${name} v${version}`.slice(0, 256),
-      description,
-      color: live ? 0x57f287 : 0xfee75c,
-      fields: [
-        {
-          name: 'Status',
-          value: live ? '🟢 Live' : '⏳ Escrow processing',
-          inline: true
-        },
-        { name: 'Version', value: `v${version}`, inline: true },
-        { name: 'Asset', value: `\`${assetId}\``, inline: true }
-      ],
-      footer: { text: repo || `asset ${assetId}` },
-      timestamp: new Date().toISOString()
-    }
-    if (repo && tag) embed.url = `${serverUrl}/${repo}/releases/tag/${tag}`
-
-    // A "Post to #changelog" button, so the person who watched the version go
-    // live can hand the notes to customers with one click. Discord only lets an
-    // application-owned webhook carry an action button — a webhook made in the
-    // channel settings gets the embed and nothing else — so ask the webhook what
-    // it is first, and if Discord still refuses, post again without the button
-    // rather than lose the go-live message over a decoration.
-    const components = live ? await changelogButton(webhook) : []
-    if (components.length === 0) {
-      await axios.post(webhook, { embeds: [embed] })
-    } else {
-      const sep = webhook.includes('?') ? '&' : '?'
-      try {
-        await axios.post(`${webhook}${sep}with_components=true`, {
-          embeds: [embed],
-          components
-        })
-      } catch (error) {
-        if (!axios.isAxiosError(error) || error.response?.status !== 400)
-          throw error
-        core.warning(
-          'Discord refused the changelog button (400); posting the go-live message without it.'
-        )
-        await axios.post(webhook, { embeds: [embed] })
-      }
-    }
-    core.info(
-      live
-        ? 'Discord: notified that the version is live.'
-        : 'Discord: notified that escrow is still processing.'
-    )
-  } catch (error) {
-    core.warning(
-      `Discord notification skipped (non-fatal): ${error instanceof Error ? error.message : String(error)}`
-    )
   }
 }
 

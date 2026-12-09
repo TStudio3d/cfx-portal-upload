@@ -17593,12 +17593,12 @@ var require_lib = __commonJS({
             throw new Error("Client has already been disposed.");
           }
           const parsedUrl = new URL(requestUrl);
-          let info4 = this._prepareRequest(verb, parsedUrl, headers);
+          let info5 = this._prepareRequest(verb, parsedUrl, headers);
           const maxTries = this._allowRetries && RetryableHttpVerbs.includes(verb) ? this._maxRetries + 1 : 1;
           let numTries = 0;
           let response;
           do {
-            response = yield this.requestRaw(info4, data2);
+            response = yield this.requestRaw(info5, data2);
             if (response && response.message && response.message.statusCode === HttpCodes.Unauthorized) {
               let authenticationHandler;
               for (const handler of this.handlers) {
@@ -17608,7 +17608,7 @@ var require_lib = __commonJS({
                 }
               }
               if (authenticationHandler) {
-                return authenticationHandler.handleAuthentication(this, info4, data2);
+                return authenticationHandler.handleAuthentication(this, info5, data2);
               } else {
                 return response;
               }
@@ -17631,8 +17631,8 @@ var require_lib = __commonJS({
                   }
                 }
               }
-              info4 = this._prepareRequest(verb, parsedRedirectUrl, headers);
-              response = yield this.requestRaw(info4, data2);
+              info5 = this._prepareRequest(verb, parsedRedirectUrl, headers);
+              response = yield this.requestRaw(info5, data2);
               redirectsRemaining--;
             }
             if (!response.message.statusCode || !HttpResponseRetryCodes.includes(response.message.statusCode)) {
@@ -17661,7 +17661,7 @@ var require_lib = __commonJS({
        * @param info
        * @param data
        */
-      requestRaw(info4, data2) {
+      requestRaw(info5, data2) {
         return __awaiter3(this, void 0, void 0, function* () {
           return new Promise((resolve7, reject) => {
             function callbackForResult(err, res) {
@@ -17673,7 +17673,7 @@ var require_lib = __commonJS({
                 resolve7(res);
               }
             }
-            this.requestRawWithCallback(info4, data2, callbackForResult);
+            this.requestRawWithCallback(info5, data2, callbackForResult);
           });
         });
       }
@@ -17683,12 +17683,12 @@ var require_lib = __commonJS({
        * @param data
        * @param onResult
        */
-      requestRawWithCallback(info4, data2, onResult) {
+      requestRawWithCallback(info5, data2, onResult) {
         if (typeof data2 === "string") {
-          if (!info4.options.headers) {
-            info4.options.headers = {};
+          if (!info5.options.headers) {
+            info5.options.headers = {};
           }
-          info4.options.headers["Content-Length"] = Buffer.byteLength(data2, "utf8");
+          info5.options.headers["Content-Length"] = Buffer.byteLength(data2, "utf8");
         }
         let callbackCalled = false;
         function handleResult(err, res) {
@@ -17697,7 +17697,7 @@ var require_lib = __commonJS({
             onResult(err, res);
           }
         }
-        const req = info4.httpModule.request(info4.options, (msg) => {
+        const req = info5.httpModule.request(info5.options, (msg) => {
           const res = new HttpClientResponse(msg);
           handleResult(void 0, res);
         });
@@ -17709,7 +17709,7 @@ var require_lib = __commonJS({
           if (socket) {
             socket.end();
           }
-          handleResult(new Error(`Request timeout: ${info4.options.path}`));
+          handleResult(new Error(`Request timeout: ${info5.options.path}`));
         });
         req.on("error", function(err) {
           handleResult(err);
@@ -17745,27 +17745,27 @@ var require_lib = __commonJS({
         return this._getProxyAgentDispatcher(parsedUrl, proxyUrl);
       }
       _prepareRequest(method, requestUrl, headers) {
-        const info4 = {};
-        info4.parsedUrl = requestUrl;
-        const usingSsl = info4.parsedUrl.protocol === "https:";
-        info4.httpModule = usingSsl ? https6 : http6;
+        const info5 = {};
+        info5.parsedUrl = requestUrl;
+        const usingSsl = info5.parsedUrl.protocol === "https:";
+        info5.httpModule = usingSsl ? https6 : http6;
         const defaultPort = usingSsl ? 443 : 80;
-        info4.options = {};
-        info4.options.host = info4.parsedUrl.hostname;
-        info4.options.port = info4.parsedUrl.port ? parseInt(info4.parsedUrl.port) : defaultPort;
-        info4.options.path = (info4.parsedUrl.pathname || "") + (info4.parsedUrl.search || "");
-        info4.options.method = method;
-        info4.options.headers = this._mergeHeaders(headers);
+        info5.options = {};
+        info5.options.host = info5.parsedUrl.hostname;
+        info5.options.port = info5.parsedUrl.port ? parseInt(info5.parsedUrl.port) : defaultPort;
+        info5.options.path = (info5.parsedUrl.pathname || "") + (info5.parsedUrl.search || "");
+        info5.options.method = method;
+        info5.options.headers = this._mergeHeaders(headers);
         if (this.userAgent != null) {
-          info4.options.headers["user-agent"] = this.userAgent;
+          info5.options.headers["user-agent"] = this.userAgent;
         }
-        info4.options.agent = this._getAgent(info4.parsedUrl);
+        info5.options.agent = this._getAgent(info5.parsedUrl);
         if (this.handlers) {
           for (const handler of this.handlers) {
-            handler.prepareRequest(info4.options);
+            handler.prepareRequest(info5.options);
           }
         }
-        return info4;
+        return info5;
       }
       _mergeHeaders(headers) {
         if (this.requestOptions && this.requestOptions.headers) {
@@ -19689,7 +19689,7 @@ var require_core = __commonJS({
       process.env["PATH"] = `${inputPath}${path15.delimiter}${process.env["PATH"]}`;
     }
     exports.addPath = addPath;
-    function getInput3(name, options2) {
+    function getInput4(name, options2) {
       const val = process.env[`INPUT_${name.replace(/ /g, "_").toUpperCase()}`] || "";
       if (options2 && options2.required && !val) {
         throw new Error(`Input required and not supplied: ${name}`);
@@ -19699,9 +19699,9 @@ var require_core = __commonJS({
       }
       return val.trim();
     }
-    exports.getInput = getInput3;
+    exports.getInput = getInput4;
     function getMultilineInput(name, options2) {
-      const inputs = getInput3(name, options2).split("\n").filter((x2) => x2 !== "");
+      const inputs = getInput4(name, options2).split("\n").filter((x2) => x2 !== "");
       if (options2 && options2.trimWhitespace === false) {
         return inputs;
       }
@@ -19711,7 +19711,7 @@ var require_core = __commonJS({
     function getBooleanInput(name, options2) {
       const trueValue = ["true", "True", "TRUE"];
       const falseValue = ["false", "False", "FALSE"];
-      const val = getInput3(name, options2);
+      const val = getInput4(name, options2);
       if (trueValue.includes(val))
         return true;
       if (falseValue.includes(val))
@@ -19720,7 +19720,7 @@ var require_core = __commonJS({
 Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
     }
     exports.getBooleanInput = getBooleanInput;
-    function setOutput(name, value) {
+    function setOutput2(name, value) {
       const filePath = process.env["GITHUB_OUTPUT"] || "";
       if (filePath) {
         return (0, file_command_1.issueFileCommand)("OUTPUT", (0, file_command_1.prepareKeyValueMessage)(name, value));
@@ -19728,7 +19728,7 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       process.stdout.write(os11.EOL);
       (0, command_1.issueCommand)("set-output", { name }, (0, utils_1.toCommandValue)(value));
     }
-    exports.setOutput = setOutput;
+    exports.setOutput = setOutput2;
     function setCommandEcho(enabled) {
       (0, command_1.issue)("echo", enabled ? "on" : "off");
     }
@@ -19750,18 +19750,18 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       (0, command_1.issueCommand)("error", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports.error = error2;
-    function warning4(message, properties = {}) {
+    function warning5(message, properties = {}) {
       (0, command_1.issueCommand)("warning", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
-    exports.warning = warning4;
+    exports.warning = warning5;
     function notice(message, properties = {}) {
       (0, command_1.issueCommand)("notice", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports.notice = notice;
-    function info4(message) {
+    function info5(message) {
       process.stdout.write(message + os11.EOL);
     }
-    exports.info = info4;
+    exports.info = info5;
     function startGroup(name) {
       (0, command_1.issue)("group", name);
     }
@@ -34116,10 +34116,10 @@ var init_IsolatedWorld = __esm({
         if (handle.remoteObject().objectId === void 0) {
           return handle;
         }
-        const info4 = await this.client.send("DOM.describeNode", {
+        const info5 = await this.client.send("DOM.describeNode", {
           objectId: handle.remoteObject().objectId
         });
-        const newHandle = await this.adoptBackendNode(info4.node.backendNodeId);
+        const newHandle = await this.adoptBackendNode(info5.node.backendNodeId);
         await handle.dispose();
         return newHandle;
       }
@@ -53704,9 +53704,9 @@ var init_BidiServer = __esm({
         if (defaultBrowserContextId) {
           return defaultBrowserContextId;
         }
-        for (const info4 of targetInfos) {
-          if (info4.browserContextId && !browserContextIds.includes(info4.browserContextId)) {
-            return info4.browserContextId;
+        for (const info5 of targetInfos) {
+          if (info5.browserContextId && !browserContextIds.includes(info5.browserContextId)) {
+            return info5.browserContextId;
           }
         }
         return "default";
@@ -54314,8 +54314,8 @@ var init_Navigation = __esm({
             });
           });
           const sessionEmitter = this.#disposables.use(new EventEmitter(this.#session));
-          sessionEmitter.on("browsingContext.navigationStarted", (info4) => {
-            if (info4.context !== this.#browsingContext.id || this.#navigation !== void 0) {
+          sessionEmitter.on("browsingContext.navigationStarted", (info5) => {
+            if (info5.context !== this.#browsingContext.id || this.#navigation !== void 0) {
               return;
             }
             this.#navigation = Navigation2.from(this.#browsingContext);
@@ -54325,8 +54325,8 @@ var init_Navigation = __esm({
             "browsingContext.load",
             "browsingContext.navigationCommitted"
           ]) {
-            sessionEmitter.on(eventName, (info4) => {
-              if (info4.context !== this.#browsingContext.id || info4.navigation === null || !this.#matches(info4.navigation)) {
+            sessionEmitter.on(eventName, (info5) => {
+              if (info5.context !== this.#browsingContext.id || info5.navigation === null || !this.#matches(info5.navigation)) {
                 return;
               }
               this.dispose();
@@ -54337,15 +54337,15 @@ var init_Navigation = __esm({
             ["browsingContext.navigationFailed", "failed"],
             ["browsingContext.navigationAborted", "aborted"]
           ]) {
-            sessionEmitter.on(eventName, (info4) => {
-              if (info4.context !== this.#browsingContext.id || // Note we don't check if `navigation` is null since `null` means the
+            sessionEmitter.on(eventName, (info5) => {
+              if (info5.context !== this.#browsingContext.id || // Note we don't check if `navigation` is null since `null` means the
               // fragment navigated.
-              !this.#matches(info4.navigation)) {
+              !this.#matches(info5.navigation)) {
                 return;
               }
               this.emit(event, {
-                url: info4.url,
-                timestamp: new Date(info4.timestamp)
+                url: info5.url,
+                timestamp: new Date(info5.timestamp)
               });
               this.dispose();
             });
@@ -54536,23 +54536,23 @@ var init_Realm3 = __esm({
           this.dispose(reason);
         });
         const sessionEmitter = this.disposables.use(new EventEmitter(this.session));
-        sessionEmitter.on("script.realmCreated", (info4) => {
-          if (info4.type !== "window" || info4.context !== this.browsingContext.id || info4.sandbox !== this.sandbox) {
+        sessionEmitter.on("script.realmCreated", (info5) => {
+          if (info5.type !== "window" || info5.context !== this.browsingContext.id || info5.sandbox !== this.sandbox) {
             return;
           }
-          this.id = info4.realm;
-          this.origin = info4.origin;
+          this.id = info5.realm;
+          this.origin = info5.origin;
           this.executionContextId = void 0;
           this.emit("updated", this);
         });
-        sessionEmitter.on("script.realmCreated", (info4) => {
-          if (info4.type !== "dedicated-worker") {
+        sessionEmitter.on("script.realmCreated", (info5) => {
+          if (info5.type !== "dedicated-worker") {
             return;
           }
-          if (!info4.owners.includes(this.id)) {
+          if (!info5.owners.includes(this.id)) {
             return;
           }
-          const realm = DedicatedWorkerRealm.from(this, info4.realm, info4.origin);
+          const realm = DedicatedWorkerRealm.from(this, info5.realm, info5.origin);
           this.#workers.set(realm.id, realm);
           const realmEmitter = this.disposables.use(new EventEmitter(realm));
           realmEmitter.once("destroyed", () => {
@@ -54589,20 +54589,20 @@ var init_Realm3 = __esm({
       }
       #initialize() {
         const sessionEmitter = this.disposables.use(new EventEmitter(this.session));
-        sessionEmitter.on("script.realmDestroyed", (info4) => {
-          if (info4.realm !== this.id) {
+        sessionEmitter.on("script.realmDestroyed", (info5) => {
+          if (info5.realm !== this.id) {
             return;
           }
           this.dispose("Realm already destroyed.");
         });
-        sessionEmitter.on("script.realmCreated", (info4) => {
-          if (info4.type !== "dedicated-worker") {
+        sessionEmitter.on("script.realmCreated", (info5) => {
+          if (info5.type !== "dedicated-worker") {
             return;
           }
-          if (!info4.owners.includes(this.id)) {
+          if (!info5.owners.includes(this.id)) {
             return;
           }
-          const realm = _a7.from(this, info4.realm, info4.origin);
+          const realm = _a7.from(this, info5.realm, info5.origin);
           this.#workers.set(realm.id, realm);
           const realmEmitter = this.disposables.use(new EventEmitter(realm));
           realmEmitter.once("destroyed", () => {
@@ -54636,20 +54636,20 @@ var init_Realm3 = __esm({
       }
       #initialize() {
         const sessionEmitter = this.disposables.use(new EventEmitter(this.session));
-        sessionEmitter.on("script.realmDestroyed", (info4) => {
-          if (info4.realm !== this.id) {
+        sessionEmitter.on("script.realmDestroyed", (info5) => {
+          if (info5.realm !== this.id) {
             return;
           }
           this.dispose("Realm already destroyed.");
         });
-        sessionEmitter.on("script.realmCreated", (info4) => {
-          if (info4.type !== "dedicated-worker") {
+        sessionEmitter.on("script.realmCreated", (info5) => {
+          if (info5.type !== "dedicated-worker") {
             return;
           }
-          if (!info4.owners.includes(this.id)) {
+          if (!info5.owners.includes(this.id)) {
             return;
           }
-          const realm = DedicatedWorkerRealm.from(this, info4.realm, info4.origin);
+          const realm = DedicatedWorkerRealm.from(this, info5.realm, info5.origin);
           this.#workers.set(realm.id, realm);
           const realmEmitter = this.disposables.use(new EventEmitter(realm));
           realmEmitter.once("destroyed", () => {
@@ -55020,8 +55020,8 @@ var init_UserPrompt = __esm({
           __esDecorate11(this, null, _handle_decorators, { kind: "method", name: "handle", static: false, private: false, access: { has: (obj) => "handle" in obj, get: (obj) => obj.handle }, metadata: _metadata }, null, _instanceExtraInitializers);
           if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
         }
-        static from(browsingContext, info4) {
-          const userPrompt = new UserPrompt2(browsingContext, info4);
+        static from(browsingContext, info5) {
+          const userPrompt = new UserPrompt2(browsingContext, info5);
           userPrompt.#initialize();
           return userPrompt;
         }
@@ -55030,10 +55030,10 @@ var init_UserPrompt = __esm({
         #disposables = new DisposableStack();
         browsingContext;
         info;
-        constructor(context2, info4) {
+        constructor(context2, info5) {
           super();
           this.browsingContext = context2;
-          this.info = info4;
+          this.info = info5;
         }
         #initialize() {
           const browserContextEmitter = this.#disposables.use(new EventEmitter(this.browsingContext));
@@ -55257,18 +55257,18 @@ var init_BrowsingContext = __esm({
             this.dispose(`Browsing context already closed: ${reason}`);
           });
           const sessionEmitter = this.#disposables.use(new EventEmitter(this.#session));
-          sessionEmitter.on("input.fileDialogOpened", (info4) => {
-            if (this.id !== info4.context) {
+          sessionEmitter.on("input.fileDialogOpened", (info5) => {
+            if (this.id !== info5.context) {
               return;
             }
-            this.emit("filedialogopened", info4);
+            this.emit("filedialogopened", info5);
           });
-          sessionEmitter.on("browsingContext.contextCreated", (info4) => {
-            if (info4.parent !== this.id) {
+          sessionEmitter.on("browsingContext.contextCreated", (info5) => {
+            if (info5.parent !== this.id) {
               return;
             }
-            const browsingContext = BrowsingContext3.from(this.userContext, this, info4.context, info4.url, info4.originalOpener, info4.clientWindow);
-            this.#children.set(info4.context, browsingContext);
+            const browsingContext = BrowsingContext3.from(this.userContext, this, info5.context, info5.url, info5.originalOpener, info5.clientWindow);
+            this.#children.set(info5.context, browsingContext);
             const browsingContextEmitter = this.#disposables.use(new EventEmitter(browsingContext));
             browsingContextEmitter.once("closed", () => {
               browsingContextEmitter.removeAllListeners();
@@ -55276,35 +55276,35 @@ var init_BrowsingContext = __esm({
             });
             this.emit("browsingcontext", browsingContext);
           });
-          sessionEmitter.on("browsingContext.contextDestroyed", (info4) => {
-            if (info4.context !== this.id) {
+          sessionEmitter.on("browsingContext.contextDestroyed", (info5) => {
+            if (info5.context !== this.id) {
               return;
             }
             this.dispose("Browsing context already closed.");
           });
-          sessionEmitter.on("browsingContext.historyUpdated", (info4) => {
-            if (info4.context !== this.id) {
+          sessionEmitter.on("browsingContext.historyUpdated", (info5) => {
+            if (info5.context !== this.id) {
               return;
             }
-            this.#url = info4.url;
+            this.#url = info5.url;
             this.emit("historyUpdated", void 0);
           });
-          sessionEmitter.on("browsingContext.domContentLoaded", (info4) => {
-            if (info4.context !== this.id) {
+          sessionEmitter.on("browsingContext.domContentLoaded", (info5) => {
+            if (info5.context !== this.id) {
               return;
             }
-            this.#url = info4.url;
+            this.#url = info5.url;
             this.emit("DOMContentLoaded", void 0);
           });
-          sessionEmitter.on("browsingContext.load", (info4) => {
-            if (info4.context !== this.id) {
+          sessionEmitter.on("browsingContext.load", (info5) => {
+            if (info5.context !== this.id) {
               return;
             }
-            this.#url = info4.url;
+            this.#url = info5.url;
             this.emit("load", void 0);
           });
-          sessionEmitter.on("browsingContext.navigationStarted", (info4) => {
-            if (info4.context !== this.id) {
+          sessionEmitter.on("browsingContext.navigationStarted", (info5) => {
+            if (info5.context !== this.id) {
               return;
             }
             if (this.#navigation !== void 0 && !this.#navigation.disposed) {
@@ -55336,11 +55336,11 @@ var init_BrowsingContext = __esm({
             }
             this.emit("log", entry);
           });
-          sessionEmitter.on("browsingContext.userPromptOpened", (info4) => {
-            if (info4.context !== this.id) {
+          sessionEmitter.on("browsingContext.userPromptOpened", (info5) => {
+            if (info5.context !== this.id) {
               return;
             }
-            const userPrompt = UserPrompt.from(this, info4);
+            const userPrompt = UserPrompt.from(this, info5);
             this.emit("userprompt", userPrompt);
           });
         }
@@ -55768,14 +55768,14 @@ var init_UserContext = __esm({
             this.dispose(`User context was closed: ${reason}`);
           });
           const sessionEmitter = this.#disposables.use(new EventEmitter(this.#session));
-          sessionEmitter.on("browsingContext.contextCreated", (info4) => {
-            if (info4.parent) {
+          sessionEmitter.on("browsingContext.contextCreated", (info5) => {
+            if (info5.parent) {
               return;
             }
-            if (info4.userContext !== this.#id) {
+            if (info5.userContext !== this.#id) {
               return;
             }
-            const browsingContext = BrowsingContext2.from(this, void 0, info4.context, info4.url, info4.originalOpener, info4.clientWindow);
+            const browsingContext = BrowsingContext2.from(this, void 0, info5.context, info5.url, info5.originalOpener, info5.clientWindow);
             this.#browsingContexts.set(browsingContext.id, browsingContext);
             const browsingContextEmitter = this.#disposables.use(new EventEmitter(browsingContext));
             browsingContextEmitter.on("closed", () => {
@@ -59250,15 +59250,15 @@ var init_Page3 = __esm({
               deferred.reject(options2.signal?.reason);
             }, { once: true });
           }
-          this.#frame.browsingContext.once("filedialogopened", (info4) => {
-            if (!info4.element) {
+          this.#frame.browsingContext.once("filedialogopened", (info5) => {
+            if (!info5.element) {
               return;
             }
             const chooser = new FileChooser(BidiElementHandle.from({
-              sharedId: info4.element.sharedId,
-              handle: info4.element.handle,
+              sharedId: info5.element.sharedId,
+              handle: info5.element.handle,
               type: "node"
-            }, this.#frame.mainRealm()), info4.multiple);
+            }, this.#frame.mainRealm()), info5.multiple);
             for (const deferred2 of this.#fileChooserDeferreds) {
               deferred2.resolve(chooser);
               this.#fileChooserDeferreds.delete(deferred2);
@@ -60132,11 +60132,11 @@ var init_Browser3 = __esm({
           sessionEmitter.once("ended", (reason) => {
             this.dispose(reason);
           });
-          sessionEmitter.on("script.realmCreated", (info4) => {
-            if (info4.type !== "shared-worker") {
+          sessionEmitter.on("script.realmCreated", (info5) => {
+            if (info5.type !== "shared-worker") {
               return;
             }
-            this.#sharedWorkers.set(info4.realm, SharedWorkerRealm.from(this, info4.realm, info4.origin));
+            this.#sharedWorkers.set(info5.realm, SharedWorkerRealm.from(this, info5.realm, info5.origin));
           });
           await this.#syncUserContexts();
           await this.#syncBrowsingContexts();
@@ -60154,8 +60154,8 @@ var init_Browser3 = __esm({
             const env_1 = { stack: [], error: void 0, hasError: false };
             try {
               const sessionEmitter = __addDisposableResource19(env_1, new EventEmitter(this.session), false);
-              sessionEmitter.on("browsingContext.contextCreated", (info4) => {
-                contextIds.add(info4.context);
+              sessionEmitter.on("browsingContext.contextCreated", (info5) => {
+                contextIds.add(info5.context);
               });
               const { result } = await this.session.send("browsingContext.getTree", {});
               contexts = result.contexts;
@@ -60166,12 +60166,12 @@ var init_Browser3 = __esm({
               __disposeResources19(env_1);
             }
           }
-          for (const info4 of contexts) {
-            if (!contextIds.has(info4.context)) {
-              this.session.emit("browsingContext.contextCreated", info4);
+          for (const info5 of contexts) {
+            if (!contextIds.has(info5.context)) {
+              this.session.emit("browsingContext.contextCreated", info5);
             }
-            if (info4.children) {
-              contexts.push(...info4.children);
+            if (info5.children) {
+              contexts.push(...info5.children);
             }
           }
         }
@@ -60409,10 +60409,10 @@ var init_Session = __esm({
         set connection(value) {
           this.#connection_accessor_storage = value;
         }
-        constructor(connection, info4) {
+        constructor(connection, info5) {
           super();
           __runInitializers20(this, _connection_extraInitializers);
-          this.#info = info4;
+          this.#info = info5;
           this.connection = connection;
         }
         async #initialize() {
@@ -60422,13 +60422,13 @@ var init_Session = __esm({
             this.dispose(reason);
           });
           const seen = /* @__PURE__ */ new WeakSet();
-          this.on("browsingContext.fragmentNavigated", (info4) => {
-            if (seen.has(info4)) {
+          this.on("browsingContext.fragmentNavigated", (info5) => {
+            if (seen.has(info5)) {
               return;
             }
-            seen.add(info4);
-            this.emit("browsingContext.navigationStarted", info4);
-            this.emit("browsingContext.fragmentNavigated", info4);
+            seen.add(info5);
+            this.emit("browsingContext.navigationStarted", info5);
+            this.emit("browsingContext.fragmentNavigated", info5);
           });
         }
         get capabilities() {
@@ -64495,13 +64495,13 @@ var require_websocket_server = __commonJS({
           }
         }
         if (this.options.verifyClient) {
-          const info4 = {
+          const info5 = {
             origin: req.headers[`${version === 8 ? "sec-websocket-origin" : "origin"}`],
             secure: !!(req.socket.authorized || req.socket.encrypted),
             req
           };
           if (this.options.verifyClient.length === 2) {
-            this.options.verifyClient(info4, (verified, code, message, headers) => {
+            this.options.verifyClient(info5, (verified, code, message, headers) => {
               if (!verified) {
                 return abortHandshake(socket, code || 401, message, headers);
               }
@@ -64517,7 +64517,7 @@ var require_websocket_server = __commonJS({
             });
             return;
           }
-          if (!this.options.verifyClient(info4)) return abortHandshake(socket, 401);
+          if (!this.options.verifyClient(info5)) return abortHandshake(socket, 401);
         }
         this.completeUpgrade(extensions, key, protocols2, req, socket, head, cb);
       }
@@ -70653,13 +70653,13 @@ var require_socksclient = __commonJS({
           }
           const client = new _SocksClient(options2);
           client.connect(options2.existing_socket);
-          client.once("established", (info4) => {
+          client.once("established", (info5) => {
             client.removeAllListeners();
             if (typeof callback === "function") {
-              callback(null, info4);
-              resolve7(info4);
+              callback(null, info5);
+              resolve7(info5);
             } else {
-              resolve7(info4);
+              resolve7(info5);
             }
           });
           client.once("error", (err) => {
@@ -70819,13 +70819,13 @@ var require_socksclient = __commonJS({
             this.socket.setNoDelay(!!this.options.set_tcp_nodelay);
           }
         }
-        this.prependOnceListener("established", (info4) => {
+        this.prependOnceListener("established", (info5) => {
           setImmediate(() => {
             if (this.receiveBuffer.length > 0) {
               const excessData = this.receiveBuffer.get(this.receiveBuffer.length);
-              info4.socket.emit("data", excessData);
+              info5.socket.emit("data", excessData);
             }
-            info4.socket.resume();
+            info5.socket.resume();
           });
         });
       }
@@ -72253,36 +72253,36 @@ var require_parseListMLSD = __commonJS({
     exports.transformList = transformList;
     exports.parseMLSxDate = parseMLSxDate;
     var FileInfo_1 = require_FileInfo();
-    function parseSize(value, info4) {
-      info4.size = parseInt(value, 10);
+    function parseSize(value, info5) {
+      info5.size = parseInt(value, 10);
     }
     var factHandlersByName = {
       "size": parseSize,
       // File size
       "sizd": parseSize,
       // Directory size
-      "unique": (value, info4) => {
-        info4.uniqueID = value;
+      "unique": (value, info5) => {
+        info5.uniqueID = value;
       },
-      "modify": (value, info4) => {
-        info4.modifiedAt = parseMLSxDate(value);
-        info4.rawModifiedAt = info4.modifiedAt.toISOString();
+      "modify": (value, info5) => {
+        info5.modifiedAt = parseMLSxDate(value);
+        info5.rawModifiedAt = info5.modifiedAt.toISOString();
       },
-      "type": (value, info4) => {
+      "type": (value, info5) => {
         if (value.startsWith("OS.unix=slink")) {
-          info4.type = FileInfo_1.FileType.SymbolicLink;
-          info4.link = value.substr(value.indexOf(":") + 1);
+          info5.type = FileInfo_1.FileType.SymbolicLink;
+          info5.link = value.substr(value.indexOf(":") + 1);
           return 1;
         }
         switch (value) {
           case "file":
-            info4.type = FileInfo_1.FileType.File;
+            info5.type = FileInfo_1.FileType.File;
             break;
           case "dir":
-            info4.type = FileInfo_1.FileType.Directory;
+            info5.type = FileInfo_1.FileType.Directory;
             break;
           case "OS.unix=symlink":
-            info4.type = FileInfo_1.FileType.SymbolicLink;
+            info5.type = FileInfo_1.FileType.SymbolicLink;
             break;
           case "cdir":
           // Current directory being listed
@@ -72290,34 +72290,34 @@ var require_parseListMLSD = __commonJS({
             return 2;
           // Don't include these entries in the listing
           default:
-            info4.type = FileInfo_1.FileType.Unknown;
+            info5.type = FileInfo_1.FileType.Unknown;
         }
         return 1;
       },
-      "unix.mode": (value, info4) => {
+      "unix.mode": (value, info5) => {
         const digits = value.substr(-3);
-        info4.permissions = {
+        info5.permissions = {
           user: parseInt(digits[0], 10),
           group: parseInt(digits[1], 10),
           world: parseInt(digits[2], 10)
         };
       },
-      "unix.ownername": (value, info4) => {
-        info4.user = value;
+      "unix.ownername": (value, info5) => {
+        info5.user = value;
       },
-      "unix.owner": (value, info4) => {
-        if (info4.user === void 0)
-          info4.user = value;
+      "unix.owner": (value, info5) => {
+        if (info5.user === void 0)
+          info5.user = value;
       },
       get "unix.uid"() {
         return this["unix.owner"];
       },
-      "unix.groupname": (value, info4) => {
-        info4.group = value;
+      "unix.groupname": (value, info5) => {
+        info5.group = value;
       },
-      "unix.group": (value, info4) => {
-        if (info4.group === void 0)
-          info4.group = value;
+      "unix.group": (value, info5) => {
+        if (info5.group === void 0)
+          info5.group = value;
       },
       get "unix.gid"() {
         return this["unix.group"];
@@ -72347,7 +72347,7 @@ var require_parseListMLSD = __commonJS({
       if (name === "" || name === "." || name === "..") {
         return void 0;
       }
-      const info4 = new FileInfo_1.FileInfo(name);
+      const info5 = new FileInfo_1.FileInfo(name);
       const facts = packedFacts.split(";");
       for (const fact of facts) {
         const [factName, factValue] = splitStringOnce(fact, "=");
@@ -72358,12 +72358,12 @@ var require_parseListMLSD = __commonJS({
         if (!factHandler) {
           continue;
         }
-        const result = factHandler(factValue, info4);
+        const result = factHandler(factValue, info5);
         if (result === 2) {
           return void 0;
         }
       }
-      return info4;
+      return info5;
     }
     function transformList(files) {
       const nonLinksByID = /* @__PURE__ */ new Map();
@@ -72480,7 +72480,7 @@ var require_parseList = __commonJS({
       if (!parser2) {
         throw new Error("This library only supports MLSD, Unix- or DOS-style directory listing. Your FTP server seems to be using another format. You can see the transmitted listing when setting `client.ftp.verbose = true`. You can then provide a custom parser to `client.parseList`, see the documentation for details.");
       }
-      const files = lines.map(parser2.parseLine).filter((info4) => info4 !== void 0);
+      const files = lines.map(parser2.parseLine).filter((info5) => info5 !== void 0);
       return parser2.transformList(files);
     }
   }
@@ -89787,7 +89787,7 @@ function parseDylink(module) {
     return null;
   const bytes = new Uint8Array(sections[0]);
   const offset = { value: 0 };
-  const info4 = {
+  const info5 = {
     memorySize: 0,
     memoryAlignment: 0,
     tableSize: 0,
@@ -89799,22 +89799,22 @@ function parseDylink(module) {
     const subsectionSize = readULEB128(bytes, offset);
     const subsectionEnd = offset.value + subsectionSize;
     if (subsectionType === 1) {
-      info4.memorySize = readULEB128(bytes, offset);
-      info4.memoryAlignment = readULEB128(bytes, offset);
-      info4.tableSize = readULEB128(bytes, offset);
-      info4.tableAlignment = readULEB128(bytes, offset);
+      info5.memorySize = readULEB128(bytes, offset);
+      info5.memoryAlignment = readULEB128(bytes, offset);
+      info5.tableSize = readULEB128(bytes, offset);
+      info5.tableAlignment = readULEB128(bytes, offset);
     } else if (subsectionType === 2) {
       const count = readULEB128(bytes, offset);
       for (let i = 0; i < count; i++) {
         const len = readULEB128(bytes, offset);
         const name = new TextDecoder().decode(bytes.slice(offset.value, offset.value + len));
         offset.value += len;
-        info4.needed.push(name);
+        info5.needed.push(name);
       }
     }
     offset.value = subsectionEnd;
   }
-  return info4;
+  return info5;
 }
 async function loadExtension(descriptor, mainExports, wasiBuiltins, wasiUserOverrides, memoryProxy, allocBase) {
   let module;
@@ -97418,7 +97418,7 @@ var init_esm = __esm({
       process: {
         argv: () => process.argv,
         cwd: process.cwd,
-        emitWarning: (warning4, type) => process.emitWarning(warning4, type),
+        emitWarning: (warning5, type) => process.emitWarning(warning5, type),
         execPath: () => process.execPath,
         exit: process.exit,
         nextTick: process.nextTick,
@@ -100302,9 +100302,9 @@ var init_yargs_factory = __esm({
         });
         delete __classPrivateFieldGet2(this, _YargsInstance_usage, "f").getDescriptions()[optionKey];
       }
-      [kEmitWarning](warning4, type, deduplicationId) {
+      [kEmitWarning](warning5, type, deduplicationId) {
         if (!__classPrivateFieldGet2(this, _YargsInstance_emittedWarnings, "f")[deduplicationId]) {
-          __classPrivateFieldGet2(this, _YargsInstance_shim, "f").process.emitWarning(warning4, type);
+          __classPrivateFieldGet2(this, _YargsInstance_shim, "f").process.emitWarning(warning5, type);
           __classPrivateFieldGet2(this, _YargsInstance_emittedWarnings, "f")[deduplicationId] = true;
         }
       }
@@ -114185,7 +114185,7 @@ var require_yauzl = __commonJS({
 });
 
 // src/main.ts
-var core3 = __toESM(require_core(), 1);
+var core4 = __toESM(require_core(), 1);
 
 // node_modules/puppeteer-core/lib/puppeteer/index.js
 init_index_browser();
@@ -119327,11 +119327,356 @@ async function finalizeUpload(apiKey, assetId, versionId, parts, attempts) {
   );
 }
 
+// src/release-card.ts
+var core3 = __toESM(require_core(), 1);
+var LATE_SECONDS = 15 * 60;
+var TICK_SECONDS = 5 * 60;
+var COLOR = {
+  uploading: 5793266,
+  escrow: 16705372,
+  live: 5763719,
+  "not-live": 15774258
+};
+var LABEL = {
+  uploading: "\u2B06\uFE0F Uploading",
+  escrow: "\u23F3 Escrow",
+  live: "\u{1F7E2} Live",
+  "not-live": "\u26A0\uFE0F Not live yet"
+};
+var PATH_LABEL = { api: "Portal API (key)", cookie: "Forum login (cookie)" };
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "?";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+function formatDuration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) {
+    const rest = s % 60;
+    return rest ? `${Math.floor(s / 60)} min ${rest} s` : `${s / 60} min`;
+  }
+  const m = Math.floor(s % 3600 / 60);
+  return `${Math.floor(s / 3600)} h ${String(m).padStart(2, "0")} min`;
+}
+function repoName(facts) {
+  return facts.repo.split("/").pop() || `asset ${facts.assetId}`;
+}
+function statusLine(stage, facts) {
+  const size = facts.zipBytes !== void 0 ? formatBytes(facts.zipBytes) : "";
+  switch (stage) {
+    case "uploading":
+      return `\u2B06\uFE0F Uploading ${size ? `${size} ` : ""}to the Cfx.re portal through the ${PATH_LABEL[facts.path]}.`;
+    case "escrow": {
+      const took = facts.uploadSeconds !== void 0 ? ` in ${formatDuration(facts.uploadSeconds)}` : "";
+      const waited = facts.waitedSeconds ? ` Waiting for escrow for ${formatDuration(facts.waitedSeconds)} so far.` : " Waiting for the portal to clear escrow.";
+      return `\u23F3 Uploaded${took}.${waited}`;
+    }
+    case "live":
+      return facts.escrowSeconds !== void 0 ? `\u{1F7E2} Live on the Cfx.re portal. Escrow took ${formatDuration(facts.escrowSeconds)}.` : "\u{1F7E2} Live on the Cfx.re portal.";
+    case "not-live": {
+      const budget = facts.timeoutSeconds !== void 0 ? formatDuration(facts.timeoutSeconds) : "the wait";
+      return `\u26A0\uFE0F Uploaded, but not live after ${budget}. The portal still has it in escrow; this card will not change again. Check the version on portal.cfx.re before re-running anything.`;
+    }
+  }
+}
+function buildEmbed(stage, facts) {
+  const notes = (facts.notes ?? "").trim();
+  let description = notes ? `${statusLine(stage, facts)}
+
+${notes}` : statusLine(stage, facts);
+  if (description.length > 4e3)
+    description = `${description.slice(0, 4e3)}
+\u2026`;
+  const fields = [
+    { name: "Status", value: LABEL[stage], inline: true },
+    { name: "Version", value: `v${facts.version}`, inline: true },
+    { name: "Asset", value: `\`${facts.assetId}\``, inline: true },
+    { name: "Upload path", value: PATH_LABEL[facts.path], inline: true }
+  ];
+  if (facts.zipBytes !== void 0)
+    fields.push({
+      name: "Zip",
+      value: formatBytes(facts.zipBytes),
+      inline: true
+    });
+  if (facts.uploadSeconds !== void 0)
+    fields.push({
+      name: "Upload time",
+      value: formatDuration(facts.uploadSeconds),
+      inline: true
+    });
+  if (facts.escrowSeconds !== void 0)
+    fields.push({
+      name: "Escrow time",
+      value: formatDuration(facts.escrowSeconds),
+      inline: true
+    });
+  const embed = {
+    title: `${repoName(facts)} v${facts.version}`.slice(0, 256),
+    description,
+    color: COLOR[stage],
+    fields,
+    footer: { text: facts.repo || `asset ${facts.assetId}` },
+    timestamp: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (facts.releaseUrl) embed.url = facts.releaseUrl;
+  return embed;
+}
+function linkButtons(facts) {
+  const buttons = [];
+  if (facts.releaseUrl)
+    buttons.push({
+      type: 2,
+      style: 5,
+      label: "Release notes",
+      url: facts.releaseUrl
+    });
+  if (facts.runUrl)
+    buttons.push({ type: 2, style: 5, label: "View run", url: facts.runUrl });
+  return buttons;
+}
+function parsePing(raw) {
+  const text = (raw ?? "").trim();
+  if (!text) return void 0;
+  let m = /^(?:<@&(\d+)>|role:(\d+))$/i.exec(text);
+  if (m) {
+    const id = m[1] || m[2];
+    return { mention: `<@&${id}>`, allowed: { roles: [id] } };
+  }
+  m = /^(?:<@!?(\d+)>|user:(\d+))$/i.exec(text);
+  if (m) {
+    const id = m[1] || m[2];
+    return { mention: `<@${id}>`, allowed: { users: [id] } };
+  }
+  if (/^@(here|everyone)$/i.test(text))
+    return { mention: text.toLowerCase(), allowed: { parse: ["everyone"] } };
+  return void 0;
+}
+function withQuery(url2, extra) {
+  const [base, query] = url2.split("?", 2);
+  const params = new URLSearchParams(query ?? "");
+  for (const [k, v2] of Object.entries(extra)) params.set(k, v2);
+  return `${base}?${params.toString()}`;
+}
+function executeUrl(webhook) {
+  return withQuery(webhook, { wait: "true", with_components: "true" });
+}
+function messageUrl(webhook, messageId) {
+  const [base, query] = webhook.split("?", 2);
+  const url2 = `${base.replace(/\/+$/, "")}/messages/${messageId}`;
+  return withQuery(query ? `${url2}?${query}` : url2, { with_components: "true" });
+}
+async function changelogButton(webhook) {
+  try {
+    const { data: data2 } = await axios_default.get(
+      webhook,
+      { timeout: 1e4 }
+    );
+    if (!data2 || !data2.application_id) {
+      core3.info(
+        "Discord webhook is not application-owned; the live card will have no changelog button."
+      );
+      return void 0;
+    }
+    return {
+      type: 2,
+      style: 1,
+      label: "Post to #changelog",
+      custom_id: "changelog:post",
+      emoji: { name: "\u{1F4E3}" }
+    };
+  } catch (error2) {
+    core3.info(
+      `Could not inspect the Discord webhook (${error2 instanceof Error ? error2.message : String(error2)}); no changelog button.`
+    );
+    return void 0;
+  }
+}
+var ReleaseCard = class {
+  constructor(webhook, messageId, ping, facts) {
+    this.webhook = webhook;
+    this.messageId = messageId;
+    this.ping = ping;
+    this.facts = facts;
+  }
+  webhook;
+  messageId;
+  ping;
+  facts;
+  lastShown = 0;
+  get id() {
+    return this.messageId;
+  }
+  async uploading(zipBytes) {
+    this.facts.zipBytes = zipBytes;
+    await this.show("uploading");
+  }
+  async escrow(uploadSeconds) {
+    this.facts.uploadSeconds = uploadSeconds;
+    this.facts.waitedSeconds = void 0;
+    await this.show("escrow");
+  }
+  /**
+   * Called on every escrow poll; refreshes the card at most every TICK_SECONDS
+   * so a long wait shows it is still alive without hammering Discord.
+   * @param waitedSeconds
+   */
+  async tick(waitedSeconds) {
+    if (Date.now() - this.lastShown < TICK_SECONDS * 1e3) return;
+    this.facts.waitedSeconds = waitedSeconds;
+    await this.show("escrow");
+  }
+  /**
+   * The last word: 🟢 live, or ⚠️ still in escrow when the wait ran out.
+   * @param live
+   * @param escrowSeconds
+   * @param timeoutSeconds
+   */
+  async finish(live, escrowSeconds, timeoutSeconds) {
+    const name = repoName(this.facts);
+    this.facts.waitedSeconds = void 0;
+    if (live) {
+      this.facts.escrowSeconds = escrowSeconds;
+      await this.show("live", await changelogButton(this.webhook));
+      if (escrowSeconds > LATE_SECONDS)
+        await this.say(
+          `\u{1F7E2} **${name} v${this.facts.version}** is live now. Escrow took ${formatDuration(escrowSeconds)}, so the card above was updated late.`,
+          false
+        );
+    } else {
+      this.facts.timeoutSeconds = timeoutSeconds;
+      await this.show("not-live");
+      await this.say(
+        `\u26A0\uFE0F **${name} v${this.facts.version}** is uploaded but still not live after ${formatDuration(timeoutSeconds)}. Check it on portal.cfx.re before re-running anything.`,
+        true
+      );
+    }
+  }
+  /**
+   * A new, short message: the only way Discord notifies anyone.
+   * @param text
+   * @param withPing whether to put the configured mention in front
+   */
+  async say(text, withPing) {
+    if (!this.webhook) return;
+    try {
+      const ping = withPing ? parsePing(this.ping) : void 0;
+      if (withPing && this.ping && !ping)
+        core3.warning(
+          `discordPing "${this.ping}" is not a mention I understand (use <@&roleId>, <@userId>, role:ID, user:ID or @here); sending without it.`
+        );
+      const linkRow = linkButtons(this.facts);
+      await axios_default.post(executeUrl(this.webhook), {
+        content: ping ? `${ping.mention} ${text}` : text,
+        allowed_mentions: ping ? ping.allowed : { parse: [] },
+        ...linkRow.length ? { components: [{ type: 1, components: linkRow }] } : {}
+      });
+    } catch (error2) {
+      core3.warning(
+        `Discord follow-up skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
+      );
+    }
+  }
+  /**
+   * Edits the card, or posts it if there is none yet (or it was deleted).
+   * @param stage
+   * @param leading a button to put first on the first row (the changelog one)
+   */
+  async show(stage, leading) {
+    if (!this.webhook) return;
+    this.lastShown = Date.now();
+    const embed = buildEmbed(stage, this.facts);
+    const row = [...leading ? [leading] : [], ...linkButtons(this.facts)];
+    const body = (withLeading) => {
+      const buttons = withLeading ? row : linkButtons(this.facts);
+      return {
+        embeds: [embed],
+        components: buttons.length ? [{ type: 1, components: buttons }] : []
+      };
+    };
+    const send = async (withLeading) => {
+      if (this.messageId) {
+        try {
+          await axios_default.patch(
+            messageUrl(this.webhook, this.messageId),
+            body(withLeading)
+          );
+          return;
+        } catch (error2) {
+          if (!axios_default.isAxiosError(error2) || error2.response?.status !== 404)
+            throw error2;
+          core3.warning(
+            `Release card ${this.messageId} is gone (404); posting a new one.`
+          );
+          this.messageId = void 0;
+        }
+      }
+      const { data: data2 } = await axios_default.post(
+        executeUrl(this.webhook),
+        body(withLeading)
+      );
+      if (data2 && data2.id) this.messageId = String(data2.id);
+    };
+    try {
+      try {
+        await send(true);
+      } catch (error2) {
+        if (!leading || !axios_default.isAxiosError(error2) || error2.response?.status !== 400)
+          throw error2;
+        core3.warning(
+          "Discord refused the changelog button (400); showing the card without it."
+        );
+        await send(false);
+      }
+      core3.info(`Discord: release card is now "${LABEL[stage]}".`);
+    } catch (error2) {
+      core3.warning(
+        `Discord card update skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
+      );
+    }
+  }
+};
+function releaseCardFromInputs(facts) {
+  const webhook = core3.getInput("discordWebhook").trim();
+  if (!webhook) return void 0;
+  const repo = process.env.GITHUB_REPOSITORY || "";
+  const server = process.env.GITHUB_SERVER_URL || "https://github.com";
+  const tag = process.env.GITHUB_REF_NAME || "";
+  const runId = process.env.GITHUB_RUN_ID || "";
+  return new ReleaseCard(
+    webhook,
+    core3.getInput("discordMessageId").trim() || void 0,
+    core3.getInput("discordPing").trim(),
+    {
+      ...facts,
+      repo,
+      releaseUrl: repo && tag ? `${server}/${repo}/releases/tag/${tag}` : void 0,
+      runUrl: repo && runId ? `${server}/${repo}/actions/runs/${runId}` : void 0
+    }
+  );
+}
+
 // src/main.ts
+function report(name, value) {
+  try {
+    core4.setOutput(name, String(value));
+  } catch (error2) {
+    core4.debug(
+      `Could not set output ${name}: ${error2 instanceof Error ? error2.message : String(error2)}`
+    );
+  }
+}
+function secondsSince(start) {
+  return Math.round((Date.now() - start) / 1e3);
+}
 async function run() {
   let browser;
   try {
-    const apiKey = core3.getInput("apiKey").trim();
+    const apiKey = core4.getInput("apiKey").trim();
+    report("upload_path", apiKey ? "api" : "cookie");
+    report("stage", "prepare");
     if (apiKey) {
       await runWithApiKey(apiKey);
       return;
@@ -119343,22 +119688,22 @@ async function run() {
       args: ["--no-sandbox", "--disable-setuid-sandbox"]
     });
     const page = await browser.newPage();
-    let assetId = core3.getInput("assetId");
-    let assetName = core3.getInput("assetName");
-    let zipPath = core3.getInput("zipPath");
-    const makeZip = core3.getInput("makeZip").toLowerCase() === "true";
-    const skipUpload = core3.getInput("skipUpload").toLowerCase() === "true";
-    const deleteOlderVersions = core3.getInput("deleteOlderVersions").toLowerCase() === "true";
-    const maxRetries = parseInt(core3.getInput("maxRetries"));
+    let assetId = core4.getInput("assetId");
+    let assetName = core4.getInput("assetName");
+    let zipPath = core4.getInput("zipPath");
+    const makeZip = core4.getInput("makeZip").toLowerCase() === "true";
+    const skipUpload = core4.getInput("skipUpload").toLowerCase() === "true";
+    const deleteOlderVersions = core4.getInput("deleteOlderVersions").toLowerCase() === "true";
+    const maxRetries = parseInt(core4.getInput("maxRetries"));
     if (isNaN(maxRetries)) {
       throw new Error("Invalid max retries. Must be a number.");
     }
     if (skipUpload) {
       await loginToPortal(browser, page, maxRetries);
-      core3.info("Skipping upload...");
+      core4.info("Skipping upload...");
       return;
     }
-    const betaInput = core3.getInput("beta").toLowerCase();
+    const betaInput = core4.getInput("beta").toLowerCase();
     let beta = false;
     if (betaInput === "true") {
       beta = true;
@@ -119369,17 +119714,29 @@ async function run() {
     }
     const changelog = await getChangelog(zipPath);
     if (!assetId && !assetName) {
-      core3.debug("No asset id or name provided, using repository name...");
+      core4.debug("No asset id or name provided, using repository name...");
       assetName = basename4(getEnv2("GITHUB_WORKSPACE"));
     }
     const version = await getFxManifestVersion(zipPath);
+    report("stage", "login");
     await loginToPortal(browser, page, maxRetries);
-    core3.info("Redirected to CFX Portal. Uploading file ...");
+    core4.info("Redirected to CFX Portal. Uploading file ...");
     const cookies = await getCookies(browser);
     if (assetName) {
       assetId = await resolveAssetId(assetName, cookies);
     }
     zipPath = await getZipPath(assetName, zipPath, makeZip);
+    const card = releaseCardFromInputs({
+      version,
+      assetId,
+      notes: changelog,
+      path: "cookie"
+    });
+    const zipBytes = statSync3(zipPath).size;
+    report("zip_bytes", zipBytes);
+    await card?.uploading(zipBytes);
+    report("stage", "upload");
+    const uploadStart = Date.now();
     const uploadedVersionId = await uploadZip(
       zipPath,
       assetId,
@@ -119389,22 +119746,34 @@ async function run() {
       changelog,
       maxRetries
     );
-    const discordWebhook = core3.getInput("discordWebhook");
-    const escrowTimeout = parseInt(core3.getInput("escrowTimeout"), 10) || 900;
+    const uploadSeconds = secondsSince(uploadStart);
+    report("version_id", uploadedVersionId);
+    report("upload_seconds", uploadSeconds);
+    await card?.escrow(uploadSeconds);
+    const discordWebhook = core4.getInput("discordWebhook");
+    const escrowTimeout = parseInt(core4.getInput("escrowTimeout"), 10) || 900;
     let live = false;
+    report("stage", "escrow");
+    const escrowStart = Date.now();
     if (deleteOlderVersions || discordWebhook) {
       live = await waitForLive(
         assetId,
         uploadedVersionId,
         cookies,
-        escrowTimeout
+        escrowTimeout,
+        async (waited) => card?.tick(waited)
       );
     }
+    const escrowSeconds = secondsSince(escrowStart);
+    report("live", live);
+    report("escrow_seconds", escrowSeconds);
+    await card?.finish(live, escrowSeconds, escrowTimeout);
+    report("stage", "prune");
     if (deleteOlderVersions) {
-      core3.info("Deleting older versions ...");
+      core4.info("Deleting older versions ...");
       const keepVersions = Math.max(
         1,
-        parseInt(core3.getInput("keepVersions"), 10) || 1
+        parseInt(core4.getInput("keepVersions"), 10) || 1
       );
       const versions = await getAssetVersions(assetId, cookies);
       const prunable = versions.filter((v2) => v2.id !== uploadedVersionId).sort(
@@ -119414,51 +119783,45 @@ async function run() {
         await deleteVersionWaitingForEscrow(assetId, v2.id, cookies);
       }
     }
-    if (discordWebhook) {
-      await notifyDiscord(
-        assetId,
-        version,
-        live,
-        discordWebhook,
-        escrowTimeout,
-        changelog
-      );
-    }
+    report("stage", "done");
   } catch (error2) {
     if (axios_default.isAxiosError(error2)) {
       const status = error2.response?.status;
       const data2 = error2.response?.data;
       const message = error2.message;
-      core3.error(`API Request failed [${status}]: ${message}`);
+      core4.error(`API Request failed [${status}]: ${message}`);
       if (data2) {
-        core3.error(`Response body: ${JSON.stringify(data2, null, 2)}`);
+        core4.error(`Response body: ${JSON.stringify(data2, null, 2)}`);
       }
       const detail = data2?.message || data2?.errors || message || "Unknown error";
-      core3.setFailed(data2?.code ? `${data2.code}: ${detail}` : detail);
+      const text = data2?.code ? `${data2.code}: ${detail}` : detail;
+      report("error", `[${status ?? "no response"}] ${text}`);
+      core4.setFailed(text);
     } else if (error2 instanceof Error) {
-      core3.setFailed(error2.message);
+      report("error", error2.message);
+      core4.setFailed(error2.message);
     }
   } finally {
     await browser?.close();
   }
 }
 async function runWithApiKey(apiKey) {
-  let assetId = core3.getInput("assetId");
-  let assetName = core3.getInput("assetName");
-  let zipPath = core3.getInput("zipPath");
-  const makeZip = core3.getInput("makeZip").toLowerCase() === "true";
-  const skipUpload = core3.getInput("skipUpload").toLowerCase() === "true";
-  const deleteOlderVersions = core3.getInput("deleteOlderVersions").toLowerCase() === "true";
-  const maxRetries = parseInt(core3.getInput("maxRetries"));
+  let assetId = core4.getInput("assetId");
+  let assetName = core4.getInput("assetName");
+  let zipPath = core4.getInput("zipPath");
+  const makeZip = core4.getInput("makeZip").toLowerCase() === "true";
+  const skipUpload = core4.getInput("skipUpload").toLowerCase() === "true";
+  const deleteOlderVersions = core4.getInput("deleteOlderVersions").toLowerCase() === "true";
+  const maxRetries = parseInt(core4.getInput("maxRetries"));
   if (isNaN(maxRetries)) {
     throw new Error("Invalid max retries. Must be a number.");
   }
   if (skipUpload) {
     await checkApiKey(apiKey, maxRetries);
-    core3.info("API key accepted. Skipping upload...");
+    core4.info("API key accepted. Skipping upload...");
     return;
   }
-  const betaInput = core3.getInput("beta").toLowerCase();
+  const betaInput = core4.getInput("beta").toLowerCase();
   let beta = false;
   if (betaInput === "true") {
     beta = true;
@@ -119469,7 +119832,7 @@ async function runWithApiKey(apiKey) {
   }
   const changelog = await getChangelog(zipPath);
   if (!assetId && !assetName) {
-    core3.debug("No asset id or name provided, using repository name...");
+    core4.debug("No asset id or name provided, using repository name...");
     assetName = basename4(getEnv2("GITHUB_WORKSPACE"));
   }
   const version = await getFxManifestVersion(zipPath);
@@ -119477,7 +119840,17 @@ async function runWithApiKey(apiKey) {
     assetId = await findAssetIdByName(apiKey, assetName, maxRetries);
   }
   zipPath = await getZipPath(assetName, zipPath, makeZip);
-  core3.info("Uploading through the Cfx Portal API ...");
+  const card = releaseCardFromInputs({
+    version,
+    assetId,
+    notes: changelog,
+    path: "api"
+  });
+  const zipBytes = statSync3(zipPath).size;
+  report("zip_bytes", zipBytes);
+  await card?.uploading(zipBytes);
+  core4.info("Uploading through the Cfx Portal API ...");
+  const uploadStart = Date.now();
   const uploadedVersionId = await uploadZipWithApiKey(
     apiKey,
     zipPath,
@@ -119487,9 +119860,14 @@ async function runWithApiKey(apiKey) {
     changelog,
     maxRetries
   );
-  const discordWebhook = core3.getInput("discordWebhook");
-  const escrowTimeout = parseInt(core3.getInput("escrowTimeout"), 10) || 900;
+  const uploadSeconds = secondsSince(uploadStart);
+  report("upload_seconds", uploadSeconds);
+  await card?.escrow(uploadSeconds);
+  const discordWebhook = core4.getInput("discordWebhook");
+  const escrowTimeout = parseInt(core4.getInput("escrowTimeout"), 10) || 900;
   let live = false;
+  report("stage", "escrow");
+  const escrowStart = Date.now();
   if (deleteOlderVersions || discordWebhook) {
     live = await waitForActive(
       apiKey,
@@ -119497,14 +119875,20 @@ async function runWithApiKey(apiKey) {
       uploadedVersionId,
       version,
       escrowTimeout,
-      maxRetries
+      maxRetries,
+      async (waited) => card?.tick(waited)
     );
   }
+  const escrowSeconds = secondsSince(escrowStart);
+  report("live", live);
+  report("escrow_seconds", escrowSeconds);
+  await card?.finish(live, escrowSeconds, escrowTimeout);
+  report("stage", "prune");
   if (deleteOlderVersions) {
-    core3.info("Deleting older versions ...");
+    core4.info("Deleting older versions ...");
     const keepVersions = Math.max(
       1,
-      parseInt(core3.getInput("keepVersions"), 10) || 1
+      parseInt(core4.getInput("keepVersions"), 10) || 1
     );
     const versions = await listVersions(apiKey, assetId, maxRetries);
     const prunable = versions.filter((v2) => v2.id !== uploadedVersionId).sort(
@@ -119519,18 +119903,10 @@ async function runWithApiKey(apiKey) {
       );
     }
   }
-  if (discordWebhook) {
-    await notifyDiscord(
-      assetId,
-      version,
-      live,
-      discordWebhook,
-      escrowTimeout,
-      changelog
-    );
-  }
+  report("stage", "done");
 }
 async function uploadZipWithApiKey(apiKey, zipPath, assetId, beta, version, changelog, maxRetries) {
+  report("stage", "create-version");
   const versionId = await createOrResumeVersion(
     apiKey,
     assetId,
@@ -119542,8 +119918,10 @@ async function uploadZipWithApiKey(apiKey, zipPath, assetId, beta, version, chan
     },
     maxRetries
   );
+  report("version_id", versionId);
+  report("stage", "upload");
   const size = statSync3(zipPath).size;
-  core3.debug(`Total size: ${size}`);
+  core4.debug(`Total size: ${size}`);
   const maxRounds = 3;
   for (let round = 1; ; round++) {
     const chunks = await beginUpload(
@@ -119568,7 +119946,7 @@ async function uploadZipWithApiKey(apiKey, zipPath, assetId, beta, version, chan
             maxRetries
           )
         );
-        core3.info(`Uploaded part ${uploadedParts.length}/${chunks.length}`);
+        core4.info(`Uploaded part ${uploadedParts.length}/${chunks.length}`);
       }
       await finalizeUpload(
         apiKey,
@@ -119577,21 +119955,22 @@ async function uploadZipWithApiKey(apiKey, zipPath, assetId, beta, version, chan
         uploadedParts,
         maxRetries
       );
-      core3.info("Upload completed.");
+      core4.info("Upload completed.");
       return versionId;
     } catch (error2) {
       const expiredUrl = axios_default.isAxiosError(error2) && error2.response?.status === 403 && !String(error2.config?.url ?? "").startsWith(PORTAL_API);
       if (!expiredUrl || round >= maxRounds) throw error2;
-      core3.warning(
+      core4.warning(
         `Storage refused a chunk with 403, which is how an expired upload URL answers. Beginning the upload again for fresh URLs \u2014 round ${round + 1}/${maxRounds}.`
       );
     }
   }
 }
-async function waitForActive(apiKey, assetId, versionId, version, timeoutSeconds, maxRetries) {
+async function waitForActive(apiKey, assetId, versionId, version, timeoutSeconds, maxRetries, onTick) {
   const delayMs = 15e3;
-  const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1e3;
-  core3.info("Waiting for the new version to clear escrow ...");
+  const start = Date.now();
+  const deadline = start + Math.max(0, timeoutSeconds) * 1e3;
+  core4.info("Waiting for the new version to clear escrow ...");
   for (; ; ) {
     let state;
     try {
@@ -119601,9 +119980,9 @@ async function waitForActive(apiKey, assetId, versionId, version, timeoutSeconds
         versionId,
         maxRetries
       );
-      core3.info(`Escrow poll: uploaded state="${state}"`);
+      core4.info(`Escrow poll: uploaded state="${state}"`);
     } catch (error2) {
-      core3.warning(
+      core4.warning(
         `Escrow poll failed, will ask again: ${error2 instanceof Error ? error2.message : String(error2)}`
       );
     }
@@ -119625,6 +120004,7 @@ async function waitForActive(apiKey, assetId, versionId, version, timeoutSeconds
       );
     }
     if (Date.now() >= deadline) return false;
+    await onTick?.(secondsSince(start));
     await new Promise((resolve7) => setTimeout(resolve7, delayMs));
   }
 }
@@ -119641,128 +120021,38 @@ async function deleteVersionWaitingForEscrow(assetId, versionId, cookies, remove
       if (!isEscrowGuard || attempt === maxAttempts) {
         throw error2;
       }
-      core3.info(
+      core4.info(
         `New version still in escrow; portal will not drop the last old version yet. Waiting ${delayMs / 1e3}s before retrying delete of version ${versionId} (attempt ${attempt}/${maxAttempts})...`
       );
       await new Promise((resolve7) => setTimeout(resolve7, delayMs));
     }
   }
 }
-async function waitForLive(assetId, uploadedVersionId, cookies, timeoutSeconds) {
+async function waitForLive(assetId, uploadedVersionId, cookies, timeoutSeconds, onTick) {
   try {
     const delayMs = 15e3;
-    const deadline = Date.now() + Math.max(0, timeoutSeconds) * 1e3;
-    core3.info("Waiting for the new version to clear escrow ...");
+    const start = Date.now();
+    const deadline = start + Math.max(0, timeoutSeconds) * 1e3;
+    core4.info("Waiting for the new version to clear escrow ...");
     for (; ; ) {
       const versions = await getAssetVersions(assetId, cookies);
       const mine = versions.find((v2) => v2.id === uploadedVersionId);
       const reference = versions.filter((v2) => v2.id !== uploadedVersionId).sort(
         (a2, b3) => new Date(b3.created_at).getTime() - new Date(a2.created_at).getTime()
       )[0];
-      core3.info(
+      core4.info(
         `Escrow poll: uploaded state="${mine?.state ?? "n/a"}", reference live state="${reference?.state ?? "n/a"}"`
       );
       if (mine && reference && mine.state === reference.state) return true;
       if (Date.now() >= deadline) return false;
+      await onTick?.(secondsSince(start));
       await new Promise((resolve7) => setTimeout(resolve7, delayMs));
     }
   } catch (error2) {
-    core3.warning(
+    core4.warning(
       `Escrow wait skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
     );
     return false;
-  }
-}
-async function changelogButton(webhook) {
-  try {
-    const { data: data2 } = await axios_default.get(
-      webhook,
-      { timeout: 1e4 }
-    );
-    if (!data2 || !data2.application_id) {
-      core3.info(
-        "Discord webhook is not application-owned; go-live message will have no changelog button."
-      );
-      return [];
-    }
-    return [
-      {
-        type: 1,
-        components: [
-          {
-            type: 2,
-            style: 1,
-            label: "Post to #changelog",
-            custom_id: "changelog:post",
-            emoji: { name: "\u{1F4E3}" }
-          }
-        ]
-      }
-    ];
-  } catch (error2) {
-    core3.info(
-      `Could not inspect the Discord webhook (${error2 instanceof Error ? error2.message : String(error2)}); no changelog button.`
-    );
-    return [];
-  }
-}
-async function notifyDiscord(assetId, version, live, webhook, timeoutSeconds, changelog) {
-  try {
-    const repo = process.env.GITHUB_REPOSITORY || "";
-    const name = repo.split("/").pop() || `asset ${assetId}`;
-    const status = live ? "This version is now live on the Cfx.re portal." : `Uploaded to the Cfx.re portal \u2014 still clearing escrow (not confirmed live within ${timeoutSeconds}s).`;
-    const notes = (changelog ?? "").trim();
-    let description = notes ? `${status}
-
-${notes}` : status;
-    if (description.length > 4e3)
-      description = `${description.slice(0, 4e3)}
-\u2026`;
-    const serverUrl = process.env.GITHUB_SERVER_URL || "https://github.com";
-    const tag = process.env.GITHUB_REF_NAME || "";
-    const embed = {
-      title: `${name} v${version}`.slice(0, 256),
-      description,
-      color: live ? 5763719 : 16705372,
-      fields: [
-        {
-          name: "Status",
-          value: live ? "\u{1F7E2} Live" : "\u23F3 Escrow processing",
-          inline: true
-        },
-        { name: "Version", value: `v${version}`, inline: true },
-        { name: "Asset", value: `\`${assetId}\``, inline: true }
-      ],
-      footer: { text: repo || `asset ${assetId}` },
-      timestamp: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    if (repo && tag) embed.url = `${serverUrl}/${repo}/releases/tag/${tag}`;
-    const components = live ? await changelogButton(webhook) : [];
-    if (components.length === 0) {
-      await axios_default.post(webhook, { embeds: [embed] });
-    } else {
-      const sep2 = webhook.includes("?") ? "&" : "?";
-      try {
-        await axios_default.post(`${webhook}${sep2}with_components=true`, {
-          embeds: [embed],
-          components
-        });
-      } catch (error2) {
-        if (!axios_default.isAxiosError(error2) || error2.response?.status !== 400)
-          throw error2;
-        core3.warning(
-          "Discord refused the changelog button (400); posting the go-live message without it."
-        );
-        await axios_default.post(webhook, { embeds: [embed] });
-      }
-    }
-    core3.info(
-      live ? "Discord: notified that the version is live." : "Discord: notified that escrow is still processing."
-    );
-  } catch (error2) {
-    core3.warning(
-      `Discord notification skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
-    );
   }
 }
 async function loginToPortal(browser, page, maxRetries) {
@@ -119772,7 +120062,7 @@ async function loginToPortal(browser, page, maxRetries) {
     waitUntil: "networkidle0"
   });
   if (page.url().includes("portal.cfx.re")) {
-    core3.info("Redirected to CFX Portal.");
+    core4.info("Redirected to CFX Portal.");
     return;
   }
   throw new Error("Redirect failed. Make sure the provided Cookie is valid.");
@@ -119783,22 +120073,22 @@ async function getRedirectUrl(page, maxRetries) {
   let redirectUrl = null;
   while (!loaded && attempt < maxRetries) {
     try {
-      core3.info("Navigating to SSO URL ...");
+      core4.info("Navigating to SSO URL ...");
       await page.goto(getUrl("SSO"), {
         waitUntil: "networkidle0"
       });
-      core3.info("Navigated to SSO URL. Parsing response body ...");
+      core4.info("Navigated to SSO URL. Parsing response body ...");
       const responseBody = await page.evaluate(
         () => JSON.parse(document.body.innerText)
       );
-      core3.debug("Parsed response body.");
+      core4.debug("Parsed response body.");
       redirectUrl = responseBody.url;
-      core3.info("Redirected to Forum Origin ...");
+      core4.info("Redirected to Forum Origin ...");
       const forumUrl = new URL(redirectUrl).origin;
       await page.goto(forumUrl);
       loaded = true;
     } catch {
-      core3.info(`Failed to navigate to SSO URL. Retrying in 1 seconds...`);
+      core4.info(`Failed to navigate to SSO URL. Retrying in 1 seconds...`);
       await new Promise((resolve7) => setTimeout(resolve7, 1e3));
       attempt++;
     }
@@ -119811,10 +120101,10 @@ async function getRedirectUrl(page, maxRetries) {
   return redirectUrl;
 }
 async function setForumCookie(browser, page) {
-  core3.info("Setting cookies ...");
+  core4.info("Setting cookies ...");
   await browser.setCookie({
     name: "_t",
-    value: core3.getInput("cookie"),
+    value: core4.getInput("cookie"),
     domain: "forum.cfx.re",
     path: "/",
     expires: -1,
@@ -119822,7 +120112,7 @@ async function setForumCookie(browser, page) {
     secure: true
   });
   await page.evaluate(() => document.write("Cookie" + document.cookie));
-  core3.info("Cookies set. Following redirect...");
+  core4.info("Cookies set. Following redirect...");
 }
 async function getCookies(browser) {
   return await browser.cookies().then(
@@ -119830,9 +120120,9 @@ async function getCookies(browser) {
   );
 }
 async function getZipPath(assetName, zipPath, makeZip) {
-  core3.debug("Zip path: " + JSON.stringify(zipPath));
+  core4.debug("Zip path: " + JSON.stringify(zipPath));
   if (zipPath.length > 0) {
-    core3.debug("Using provided zip path.");
+    core4.debug("Using provided zip path.");
     return zipPath;
   }
   if (!makeZip && zipPath.length == 0) {
@@ -119840,7 +120130,7 @@ async function getZipPath(assetName, zipPath, makeZip) {
       "Either zipPath or makeZip must be provided to upload a file."
     );
   }
-  core3.info("Creating zip file ...");
+  core4.info("Creating zip file ...");
   deleteIfExists(".git/");
   deleteIfExists(".github/");
   deleteIfExists(".vscode/");
@@ -119848,11 +120138,11 @@ async function getZipPath(assetName, zipPath, makeZip) {
 }
 async function startReupload(zipPath, assetId, cookies, beta, version, changelog) {
   const originalFileName = basename4(zipPath);
-  core3.info("Starting upload ...");
-  core3.debug(`Original file name: ${originalFileName}`);
-  core3.debug(`Beta: ${beta}`);
-  core3.debug(`Version: ${version}`);
-  core3.debug(`Changelog: ${changelog}`);
+  core4.info("Starting upload ...");
+  core4.debug(`Original file name: ${originalFileName}`);
+  core4.debug(`Beta: ${beta}`);
+  core4.debug(`Version: ${version}`);
+  core4.debug(`Changelog: ${changelog}`);
   const reUploadResponse = await axios_default.post(
     getUrl("REUPLOAD", { id: assetId }),
     {
@@ -119869,7 +120159,7 @@ async function startReupload(zipPath, assetId, cookies, beta, version, changelog
     }
   );
   if (reUploadResponse.data.errors) {
-    core3.debug(JSON.stringify(reUploadResponse.data.errors));
+    core4.debug(JSON.stringify(reUploadResponse.data.errors));
     throw new Error(
       "Failed to re-upload file. See debug logs for more information."
     );
@@ -119886,7 +120176,7 @@ async function uploadZip(zipPath, assetId, cookies, beta, version, changelog, ma
     changelog
   );
   const size = statSync3(zipPath).size;
-  core3.debug(`Total size: ${size}`);
+  core4.debug(`Total size: ${size}`);
   const beginResponse = await axios_default.post(
     getUrl("BEGIN_UPLOAD", { id: assetIdReupload, version_id: versionId }),
     { size },
@@ -119903,7 +120193,7 @@ async function uploadZip(zipPath, assetId, cookies, beta, version, changelog, ma
   const uploadedParts = [];
   for (const part of parts) {
     uploadedParts.push(await putPartWithRetry(zipPath, part, maxRetries));
-    core3.info(`Uploaded part ${uploadedParts.length}/${parts.length}`);
+    core4.info(`Uploaded part ${uploadedParts.length}/${parts.length}`);
   }
   await finalizeUpload2(assetIdReupload, versionId, uploadedParts, cookies);
   return versionId;
@@ -119949,7 +120239,7 @@ async function putPartWithRetry(zipPath, part, maxRetries) {
       }
       const delayMs = Math.min(2e3 * 2 ** (attempt - 1), 3e4);
       const reason = status ?? (error2 instanceof Error ? error2.message : "network error");
-      core3.warning(
+      core4.warning(
         `Part ${part_number} failed (${reason}). Retrying in ${delayMs / 1e3}s \u2014 attempt ${attempt + 1}/${maxRetries}.`
       );
       await new Promise((resolve7) => setTimeout(resolve7, delayMs));
@@ -119967,7 +120257,7 @@ async function finalizeUpload2(assetId, versionId, uploadedParts, cookies) {
       }
     }
   );
-  core3.info("Upload completed.");
+  core4.info("Upload completed.");
 }
 
 // src/index.ts

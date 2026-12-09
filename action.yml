@@ -74,17 +74,52 @@ inputs:
     default: 2097152
   discordWebhook:
     description:
-      'Optional Discord webhook URL. When set, the action waits for the uploaded
-      version to clear escrow (go live) and posts a message to Discord — or a
-      "still processing" notice if it does not go live within escrowTimeout.'
+      'Optional Discord webhook URL. When set, the action keeps ONE release card
+      up to date (uploading, escrow, live) and waits for the uploaded version to
+      clear escrow. A go-live later than 15 minutes, and a version still not
+      live when escrowTimeout runs out, also get a short new message, because
+      Discord notifies nobody about an edit.'
+    required: false
+  discordMessageId:
+    description:
+      'Id of a message this webhook already posted (the shared release workflow
+      posts the card when the release is published). The action edits it instead
+      of posting a new card. Empty: the first update posts the card.'
+    required: false
+  discordPing:
+    description:
+      'Who to mention when the version is still not live at the end of the wait:
+      <@&roleId> or role:ID, <@userId> or user:ID, or @here. Empty: no mention.'
     required: false
   escrowTimeout:
     description:
-      'Max seconds to wait for the uploaded version to leave escrow before
-      sending the "still processing" Discord notice (only used with
-      discordWebhook).'
+      'Max seconds to wait for the uploaded version to leave escrow (only used
+      with discordWebhook or deleteOlderVersions).'
     required: false
     default: 900
+
+outputs:
+  stage:
+    description:
+      'How far the action got: prepare, login, create-version, upload, escrow,
+      prune or done. After a failure it names the stage that failed.'
+  error:
+    description: 'The failure message, when the action failed.'
+  upload_path:
+    description: 'api (Portal API key) or cookie (forum login).'
+  version_id:
+    description:
+      'The portal version id, once a version exists (with apiKey: as soon as it
+      is created, so a failed upload still says which version is open).'
+  zip_bytes:
+    description: 'Size of the uploaded archive in bytes.'
+  upload_seconds:
+    description: 'How long the upload took.'
+  escrow_seconds:
+    description: 'How long the escrow wait took.'
+  live:
+    description:
+      'true when the version was confirmed live within escrowTimeout.'
 
 runs:
   using: node24

@@ -320,6 +320,15 @@ describe('main with an API key', () => {
 
     expect(axios.post as jest.Mock).toHaveBeenCalledTimes(1)
     expect(core.setFailed).toHaveBeenCalledWith('INTERNAL: internal error')
+    // What the release card's failure explanation reads: the stage that broke
+    // and the error, with no version id because none was created.
+    const outputs = Object.fromEntries(
+      (core.setOutput as jest.Mock).mock.calls as [string, string][]
+    )
+    expect(outputs.upload_path).toBe('api')
+    expect(outputs.stage).toBe('create-version')
+    expect(outputs.error).toBe('[500] INTERNAL: internal error')
+    expect(outputs.version_id).toBeUndefined()
   })
 
   // Upload URLs are short-lived. Storage answers an expired one with 403, and
@@ -447,6 +456,12 @@ describe('main with an API key', () => {
     )
     // Nothing is pruned for a version customers cannot download.
     expect(axios.delete as jest.Mock).not.toHaveBeenCalled()
+    const outputs = Object.fromEntries(
+      (core.setOutput as jest.Mock).mock.calls as [string, string][]
+    )
+    expect(outputs.stage).toBe('escrow')
+    expect(outputs.version_id).toBe('456')
+    expect(outputs.error).toContain('fxmanifest.lua has no matching version')
   })
 
   it('should wait out the last-active guard when pruning', async () => {

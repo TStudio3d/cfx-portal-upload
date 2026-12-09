@@ -6,7 +6,8 @@ export const coreMock = {
   info: jest.fn(),
   error: jest.fn(),
   debug: jest.fn(),
-  warning: jest.fn()
+  warning: jest.fn(),
+  setOutput: jest.fn()
 }
 
 export const axiosMock = {
@@ -14,6 +15,7 @@ export const axiosMock = {
   put: jest.fn(),
   get: jest.fn(),
   delete: jest.fn(),
+  patch: jest.fn(),
   isAxiosError: jest.fn()
 }
 
