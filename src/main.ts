@@ -26,12 +26,12 @@ import {
   deleteAssetVersion
 } from './utils.js'
 import * as portal from './portal-api.js'
-import { releaseCardFromInputs } from './release-card.js'
+import { releaseLogFromInputs } from './release-log.js'
 
 /**
  * Outputs the shared release workflow reads when it explains a failure on the
- * release card: where the action got to (`stage`), what broke (`error`), and
- * what reached the portal (`version_id`). The numbers feed the card too.
+ * failure message: where the action got to (`stage`), what broke (`error`), and
+ * what reached the portal (`version_id`). The numbers feed the messages too.
  *
  * `stage` is overwritten as the run moves on, so after a failure it names the
  * step that failed: prepare, login, create-version, upload, escrow, prune,
@@ -143,7 +143,7 @@ export async function run(): Promise<void> {
 
     zipPath = await getZipPath(assetName, zipPath, makeZip)
 
-    const card = releaseCardFromInputs({
+    const discord = releaseLogFromInputs({
       version,
       assetId,
       notes: changelog,
@@ -151,7 +151,7 @@ export async function run(): Promise<void> {
     })
     const zipBytes = statSync(zipPath).size
     report('zip_bytes', zipBytes)
-    await card?.uploading(zipBytes)
+    await discord?.uploading(zipBytes)
 
     report('stage', 'upload')
     const uploadStart = Date.now()
@@ -167,7 +167,7 @@ export async function run(): Promise<void> {
     const uploadSeconds = secondsSince(uploadStart)
     report('version_id', uploadedVersionId)
     report('upload_seconds', uploadSeconds)
-    await card?.escrow(uploadSeconds)
+    await discord?.uploaded(uploadSeconds)
 
     const discordWebhook = core.getInput('discordWebhook')
     const escrowTimeout = parseInt(core.getInput('escrowTimeout'), 10) || 900
@@ -189,18 +189,17 @@ export async function run(): Promise<void> {
         assetId,
         uploadedVersionId,
         cookies,
-        escrowTimeout,
-        async waited => card?.tick(waited)
+        escrowTimeout
       )
     }
     const escrowSeconds = secondsSince(escrowStart)
     report('live', live)
     report('escrow_seconds', escrowSeconds)
 
-    // The card's last word comes before the prune: whether the version is live
-    // is settled now, and a slow prune (it waits out the escrow guard) must not
+    // The last message comes before the prune: whether the version is live is
+    // settled now, and a slow prune (it waits out the escrow guard) must not
     // hold the news back.
-    await card?.finish(live, escrowSeconds, escrowTimeout)
+    await discord?.finish(live, escrowSeconds, escrowTimeout)
 
     report('stage', 'prune')
     if (deleteOlderVersions) {
@@ -317,7 +316,7 @@ async function runWithApiKey(apiKey: string): Promise<void> {
 
   zipPath = await getZipPath(assetName, zipPath, makeZip)
 
-  const card = releaseCardFromInputs({
+  const discord = releaseLogFromInputs({
     version,
     assetId,
     notes: changelog,
@@ -325,7 +324,7 @@ async function runWithApiKey(apiKey: string): Promise<void> {
   })
   const zipBytes = statSync(zipPath).size
   report('zip_bytes', zipBytes)
-  await card?.uploading(zipBytes)
+  await discord?.uploading(zipBytes)
 
   core.info('Uploading through the Cfx Portal API ...')
   const uploadStart = Date.now()
@@ -340,7 +339,7 @@ async function runWithApiKey(apiKey: string): Promise<void> {
   )
   const uploadSeconds = secondsSince(uploadStart)
   report('upload_seconds', uploadSeconds)
-  await card?.escrow(uploadSeconds)
+  await discord?.uploaded(uploadSeconds)
 
   const discordWebhook = core.getInput('discordWebhook')
   const escrowTimeout = parseInt(core.getInput('escrowTimeout'), 10) || 900
@@ -356,8 +355,7 @@ async function runWithApiKey(apiKey: string): Promise<void> {
       uploadedVersionId,
       version,
       escrowTimeout,
-      maxRetries,
-      async waited => card?.tick(waited)
+      maxRetries
     )
   }
   const escrowSeconds = secondsSince(escrowStart)
@@ -365,7 +363,7 @@ async function runWithApiKey(apiKey: string): Promise<void> {
   report('escrow_seconds', escrowSeconds)
 
   // Before the prune, for the reason run() gives.
-  await card?.finish(live, escrowSeconds, escrowTimeout)
+  await discord?.finish(live, escrowSeconds, escrowTimeout)
 
   report('stage', 'prune')
   if (deleteOlderVersions) {

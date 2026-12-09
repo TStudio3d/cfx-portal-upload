@@ -74,17 +74,10 @@ inputs:
     default: 2097152
   discordWebhook:
     description:
-      'Optional Discord webhook URL. When set, the action keeps ONE release card
-      up to date (uploading, escrow, live) and waits for the uploaded version to
-      clear escrow. A go-live later than 15 minutes, and a version still not
-      live when escrowTimeout runs out, also get a short new message, because
-      Discord notifies nobody about an edit.'
-    required: false
-  discordMessageId:
-    description:
-      'Id of a message this webhook already posted (the shared release workflow
-      posts the card when the release is published). The action edits it instead
-      of posting a new card. Empty: the first update posts the card.'
+      'Optional Discord webhook URL. When set, the action posts one NEW message
+      per step, in order: uploading, uploaded (in escrow), then live (with the
+      details and the release notes) or "not live yet" when escrowTimeout runs
+      out. It also waits for the uploaded version to clear escrow.'
     required: false
   discordPing:
     description:

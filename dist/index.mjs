@@ -119327,10 +119327,8 @@ async function finalizeUpload(apiKey, assetId, versionId, parts, attempts) {
   );
 }
 
-// src/release-card.ts
+// src/release-log.ts
 var core3 = __toESM(require_core(), 1);
-var LATE_SECONDS = 15 * 60;
-var TICK_SECONDS = 5 * 60;
 var COLOR = {
   uploading: 5793266,
   escrow: 16705372,
@@ -119339,7 +119337,7 @@ var COLOR = {
 };
 var LABEL = {
   uploading: "\u2B06\uFE0F Uploading",
-  escrow: "\u23F3 Escrow",
+  escrow: "\u23F3 In escrow",
   live: "\u{1F7E2} Live",
   "not-live": "\u26A0\uFE0F Not live yet"
 };
@@ -119363,60 +119361,67 @@ function formatDuration(seconds) {
 function repoName(facts) {
   return facts.repo.split("/").pop() || `asset ${facts.assetId}`;
 }
-function statusLine(stage, facts) {
-  const size = facts.zipBytes !== void 0 ? formatBytes(facts.zipBytes) : "";
-  switch (stage) {
-    case "uploading":
-      return `\u2B06\uFE0F Uploading ${size ? `${size} ` : ""}to the Cfx.re portal through the ${PATH_LABEL[facts.path]}.`;
+function statusLine(step, facts) {
+  switch (step) {
+    case "uploading": {
+      const size = facts.zipBytes !== void 0 ? `${formatBytes(facts.zipBytes)} ` : "";
+      return `\u2B06\uFE0F Uploading ${size}to the Cfx.re portal through the ${PATH_LABEL[facts.path]}.`;
+    }
     case "escrow": {
       const took = facts.uploadSeconds !== void 0 ? ` in ${formatDuration(facts.uploadSeconds)}` : "";
-      const waited = facts.waitedSeconds ? ` Waiting for escrow for ${formatDuration(facts.waitedSeconds)} so far.` : " Waiting for the portal to clear escrow.";
-      return `\u23F3 Uploaded${took}.${waited}`;
+      return `\u23F3 Uploaded${took}. The portal is processing and escrowing it now.`;
     }
     case "live":
       return facts.escrowSeconds !== void 0 ? `\u{1F7E2} Live on the Cfx.re portal. Escrow took ${formatDuration(facts.escrowSeconds)}.` : "\u{1F7E2} Live on the Cfx.re portal.";
     case "not-live": {
       const budget = facts.timeoutSeconds !== void 0 ? formatDuration(facts.timeoutSeconds) : "the wait";
-      return `\u26A0\uFE0F Uploaded, but not live after ${budget}. The portal still has it in escrow; this card will not change again. Check the version on portal.cfx.re before re-running anything.`;
+      return `\u26A0\uFE0F Uploaded, but still not live after ${budget}: the portal has it in escrow. Nothing more will be posted for this release. Check the version on portal.cfx.re before re-running anything.`;
     }
   }
 }
-function buildEmbed(stage, facts) {
-  const notes = (facts.notes ?? "").trim();
-  let description = notes ? `${statusLine(stage, facts)}
+function buildEmbed(step, facts) {
+  const final = step === "live" || step === "not-live";
+  const notes = final ? (facts.notes ?? "").trim() : "";
+  let description = notes ? `${statusLine(step, facts)}
 
-${notes}` : statusLine(stage, facts);
+${notes}` : statusLine(step, facts);
   if (description.length > 4e3)
     description = `${description.slice(0, 4e3)}
 \u2026`;
   const fields = [
-    { name: "Status", value: LABEL[stage], inline: true },
+    { name: "Status", value: LABEL[step], inline: true },
     { name: "Version", value: `v${facts.version}`, inline: true },
-    { name: "Asset", value: `\`${facts.assetId}\``, inline: true },
-    { name: "Upload path", value: PATH_LABEL[facts.path], inline: true }
+    { name: "Asset", value: `\`${facts.assetId}\``, inline: true }
   ];
-  if (facts.zipBytes !== void 0)
+  if (final) {
     fields.push({
-      name: "Zip",
-      value: formatBytes(facts.zipBytes),
+      name: "Upload path",
+      value: PATH_LABEL[facts.path],
       inline: true
     });
-  if (facts.uploadSeconds !== void 0)
-    fields.push({
-      name: "Upload time",
-      value: formatDuration(facts.uploadSeconds),
-      inline: true
-    });
-  if (facts.escrowSeconds !== void 0)
-    fields.push({
-      name: "Escrow time",
-      value: formatDuration(facts.escrowSeconds),
-      inline: true
-    });
+    if (facts.zipBytes !== void 0)
+      fields.push({
+        name: "Zip",
+        value: formatBytes(facts.zipBytes),
+        inline: true
+      });
+    if (facts.uploadSeconds !== void 0)
+      fields.push({
+        name: "Upload time",
+        value: formatDuration(facts.uploadSeconds),
+        inline: true
+      });
+    if (facts.escrowSeconds !== void 0)
+      fields.push({
+        name: "Escrow time",
+        value: formatDuration(facts.escrowSeconds),
+        inline: true
+      });
+  }
   const embed = {
     title: `${repoName(facts)} v${facts.version}`.slice(0, 256),
     description,
-    color: COLOR[stage],
+    color: COLOR[step],
     fields,
     footer: { text: facts.repo || `asset ${facts.assetId}` },
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
@@ -119454,19 +119459,12 @@ function parsePing(raw) {
     return { mention: text.toLowerCase(), allowed: { parse: ["everyone"] } };
   return void 0;
 }
-function withQuery(url2, extra) {
-  const [base, query] = url2.split("?", 2);
-  const params = new URLSearchParams(query ?? "");
-  for (const [k, v2] of Object.entries(extra)) params.set(k, v2);
-  return `${base}?${params.toString()}`;
-}
 function executeUrl(webhook) {
-  return withQuery(webhook, { wait: "true", with_components: "true" });
-}
-function messageUrl(webhook, messageId) {
   const [base, query] = webhook.split("?", 2);
-  const url2 = `${base.replace(/\/+$/, "")}/messages/${messageId}`;
-  return withQuery(query ? `${url2}?${query}` : url2, { with_components: "true" });
+  const params = new URLSearchParams(query ?? "");
+  params.set("wait", "true");
+  params.set("with_components", "true");
+  return `${base}?${params.toString()}`;
 }
 async function changelogButton(webhook) {
   try {
@@ -119476,7 +119474,7 @@ async function changelogButton(webhook) {
     );
     if (!data2 || !data2.application_id) {
       core3.info(
-        "Discord webhook is not application-owned; the live card will have no changelog button."
+        "Discord webhook is not application-owned; the live message will have no changelog button."
       );
       return void 0;
     }
@@ -119494,168 +119492,98 @@ async function changelogButton(webhook) {
     return void 0;
   }
 }
-var ReleaseCard = class {
-  constructor(webhook, messageId, ping, facts) {
+var ReleaseLog = class {
+  constructor(webhook, ping, facts) {
     this.webhook = webhook;
-    this.messageId = messageId;
     this.ping = ping;
     this.facts = facts;
   }
   webhook;
-  messageId;
   ping;
   facts;
-  lastShown = 0;
-  get id() {
-    return this.messageId;
-  }
   async uploading(zipBytes) {
     this.facts.zipBytes = zipBytes;
-    await this.show("uploading");
+    await this.post("uploading");
   }
-  async escrow(uploadSeconds) {
+  async uploaded(uploadSeconds) {
     this.facts.uploadSeconds = uploadSeconds;
-    this.facts.waitedSeconds = void 0;
-    await this.show("escrow");
+    await this.post("escrow");
   }
   /**
-   * Called on every escrow poll; refreshes the card at most every TICK_SECONDS
-   * so a long wait shows it is still alive without hammering Discord.
-   * @param waitedSeconds
-   */
-  async tick(waitedSeconds) {
-    if (Date.now() - this.lastShown < TICK_SECONDS * 1e3) return;
-    this.facts.waitedSeconds = waitedSeconds;
-    await this.show("escrow");
-  }
-  /**
-   * The last word: 🟢 live, or ⚠️ still in escrow when the wait ran out.
+   * The last message: 🟢 live (with the changelog button), or ⚠️ still in
+   * escrow when the wait ran out, which mentions the ping.
    * @param live
    * @param escrowSeconds
    * @param timeoutSeconds
    */
   async finish(live, escrowSeconds, timeoutSeconds) {
-    const name = repoName(this.facts);
-    this.facts.waitedSeconds = void 0;
     if (live) {
       this.facts.escrowSeconds = escrowSeconds;
-      await this.show("live", await changelogButton(this.webhook));
-      if (escrowSeconds > LATE_SECONDS)
-        await this.say(
-          `\u{1F7E2} **${name} v${this.facts.version}** is live now. Escrow took ${formatDuration(escrowSeconds)}, so the card above was updated late.`,
-          false
-        );
+      await this.post("live", await changelogButton(this.webhook));
     } else {
       this.facts.timeoutSeconds = timeoutSeconds;
-      await this.show("not-live");
-      await this.say(
-        `\u26A0\uFE0F **${name} v${this.facts.version}** is uploaded but still not live after ${formatDuration(timeoutSeconds)}. Check it on portal.cfx.re before re-running anything.`,
-        true
-      );
+      await this.post("not-live", void 0, true);
     }
   }
   /**
-   * A new, short message: the only way Discord notifies anyone.
-   * @param text
-   * @param withPing whether to put the configured mention in front
-   */
-  async say(text, withPing) {
-    if (!this.webhook) return;
-    try {
-      const ping = withPing ? parsePing(this.ping) : void 0;
-      if (withPing && this.ping && !ping)
-        core3.warning(
-          `discordPing "${this.ping}" is not a mention I understand (use <@&roleId>, <@userId>, role:ID, user:ID or @here); sending without it.`
-        );
-      const linkRow = linkButtons(this.facts);
-      await axios_default.post(executeUrl(this.webhook), {
-        content: ping ? `${ping.mention} ${text}` : text,
-        allowed_mentions: ping ? ping.allowed : { parse: [] },
-        ...linkRow.length ? { components: [{ type: 1, components: linkRow }] } : {}
-      });
-    } catch (error2) {
-      core3.warning(
-        `Discord follow-up skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
-      );
-    }
-  }
-  /**
-   * Edits the card, or posts it if there is none yet (or it was deleted).
-   * @param stage
+   * Posts one step as a new message.
+   * @param step
    * @param leading a button to put first on the first row (the changelog one)
+   * @param withPing whether to mention the configured ping
    */
-  async show(stage, leading) {
+  async post(step, leading, withPing = false) {
     if (!this.webhook) return;
-    this.lastShown = Date.now();
-    const embed = buildEmbed(stage, this.facts);
-    const row = [...leading ? [leading] : [], ...linkButtons(this.facts)];
+    const ping = withPing ? parsePing(this.ping) : void 0;
+    if (withPing && this.ping && !ping)
+      core3.warning(
+        `discordPing "${this.ping}" is not a mention I understand (use <@&roleId>, <@userId>, role:ID, user:ID or @here); posting without it.`
+      );
+    const embed = buildEmbed(step, this.facts);
     const body = (withLeading) => {
-      const buttons = withLeading ? row : linkButtons(this.facts);
+      const buttons = [
+        ...withLeading && leading ? [leading] : [],
+        ...linkButtons(this.facts)
+      ];
       return {
+        username: "Cfx Portal",
+        ...ping ? { content: ping.mention } : {},
+        allowed_mentions: ping ? ping.allowed : { parse: [] },
         embeds: [embed],
         components: buttons.length ? [{ type: 1, components: buttons }] : []
       };
     };
-    const send = async (withLeading) => {
-      if (this.messageId) {
-        try {
-          await axios_default.patch(
-            messageUrl(this.webhook, this.messageId),
-            body(withLeading)
-          );
-          return;
-        } catch (error2) {
-          if (!axios_default.isAxiosError(error2) || error2.response?.status !== 404)
-            throw error2;
-          core3.warning(
-            `Release card ${this.messageId} is gone (404); posting a new one.`
-          );
-          this.messageId = void 0;
-        }
-      }
-      const { data: data2 } = await axios_default.post(
-        executeUrl(this.webhook),
-        body(withLeading)
-      );
-      if (data2 && data2.id) this.messageId = String(data2.id);
-    };
     try {
       try {
-        await send(true);
+        await axios_default.post(executeUrl(this.webhook), body(true));
       } catch (error2) {
         if (!leading || !axios_default.isAxiosError(error2) || error2.response?.status !== 400)
           throw error2;
         core3.warning(
-          "Discord refused the changelog button (400); showing the card without it."
+          "Discord refused the changelog button (400); posting the message without it."
         );
-        await send(false);
+        await axios_default.post(executeUrl(this.webhook), body(false));
       }
-      core3.info(`Discord: release card is now "${LABEL[stage]}".`);
+      core3.info(`Discord: posted "${LABEL[step]}".`);
     } catch (error2) {
       core3.warning(
-        `Discord card update skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
+        `Discord message skipped (non-fatal): ${error2 instanceof Error ? error2.message : String(error2)}`
       );
     }
   }
 };
-function releaseCardFromInputs(facts) {
+function releaseLogFromInputs(facts) {
   const webhook = core3.getInput("discordWebhook").trim();
   if (!webhook) return void 0;
   const repo = process.env.GITHUB_REPOSITORY || "";
   const server = process.env.GITHUB_SERVER_URL || "https://github.com";
   const tag = process.env.GITHUB_REF_NAME || "";
   const runId = process.env.GITHUB_RUN_ID || "";
-  return new ReleaseCard(
-    webhook,
-    core3.getInput("discordMessageId").trim() || void 0,
-    core3.getInput("discordPing").trim(),
-    {
-      ...facts,
-      repo,
-      releaseUrl: repo && tag ? `${server}/${repo}/releases/tag/${tag}` : void 0,
-      runUrl: repo && runId ? `${server}/${repo}/actions/runs/${runId}` : void 0
-    }
-  );
+  return new ReleaseLog(webhook, core3.getInput("discordPing").trim(), {
+    ...facts,
+    repo,
+    releaseUrl: repo && tag ? `${server}/${repo}/releases/tag/${tag}` : void 0,
+    runUrl: repo && runId ? `${server}/${repo}/actions/runs/${runId}` : void 0
+  });
 }
 
 // src/main.ts
@@ -119726,7 +119654,7 @@ async function run() {
       assetId = await resolveAssetId(assetName, cookies);
     }
     zipPath = await getZipPath(assetName, zipPath, makeZip);
-    const card = releaseCardFromInputs({
+    const discord = releaseLogFromInputs({
       version,
       assetId,
       notes: changelog,
@@ -119734,7 +119662,7 @@ async function run() {
     });
     const zipBytes = statSync3(zipPath).size;
     report("zip_bytes", zipBytes);
-    await card?.uploading(zipBytes);
+    await discord?.uploading(zipBytes);
     report("stage", "upload");
     const uploadStart = Date.now();
     const uploadedVersionId = await uploadZip(
@@ -119749,7 +119677,7 @@ async function run() {
     const uploadSeconds = secondsSince(uploadStart);
     report("version_id", uploadedVersionId);
     report("upload_seconds", uploadSeconds);
-    await card?.escrow(uploadSeconds);
+    await discord?.uploaded(uploadSeconds);
     const discordWebhook = core4.getInput("discordWebhook");
     const escrowTimeout = parseInt(core4.getInput("escrowTimeout"), 10) || 900;
     let live = false;
@@ -119760,14 +119688,13 @@ async function run() {
         assetId,
         uploadedVersionId,
         cookies,
-        escrowTimeout,
-        async (waited) => card?.tick(waited)
+        escrowTimeout
       );
     }
     const escrowSeconds = secondsSince(escrowStart);
     report("live", live);
     report("escrow_seconds", escrowSeconds);
-    await card?.finish(live, escrowSeconds, escrowTimeout);
+    await discord?.finish(live, escrowSeconds, escrowTimeout);
     report("stage", "prune");
     if (deleteOlderVersions) {
       core4.info("Deleting older versions ...");
@@ -119840,7 +119767,7 @@ async function runWithApiKey(apiKey) {
     assetId = await findAssetIdByName(apiKey, assetName, maxRetries);
   }
   zipPath = await getZipPath(assetName, zipPath, makeZip);
-  const card = releaseCardFromInputs({
+  const discord = releaseLogFromInputs({
     version,
     assetId,
     notes: changelog,
@@ -119848,7 +119775,7 @@ async function runWithApiKey(apiKey) {
   });
   const zipBytes = statSync3(zipPath).size;
   report("zip_bytes", zipBytes);
-  await card?.uploading(zipBytes);
+  await discord?.uploading(zipBytes);
   core4.info("Uploading through the Cfx Portal API ...");
   const uploadStart = Date.now();
   const uploadedVersionId = await uploadZipWithApiKey(
@@ -119862,7 +119789,7 @@ async function runWithApiKey(apiKey) {
   );
   const uploadSeconds = secondsSince(uploadStart);
   report("upload_seconds", uploadSeconds);
-  await card?.escrow(uploadSeconds);
+  await discord?.uploaded(uploadSeconds);
   const discordWebhook = core4.getInput("discordWebhook");
   const escrowTimeout = parseInt(core4.getInput("escrowTimeout"), 10) || 900;
   let live = false;
@@ -119875,14 +119802,13 @@ async function runWithApiKey(apiKey) {
       uploadedVersionId,
       version,
       escrowTimeout,
-      maxRetries,
-      async (waited) => card?.tick(waited)
+      maxRetries
     );
   }
   const escrowSeconds = secondsSince(escrowStart);
   report("live", live);
   report("escrow_seconds", escrowSeconds);
-  await card?.finish(live, escrowSeconds, escrowTimeout);
+  await discord?.finish(live, escrowSeconds, escrowTimeout);
   report("stage", "prune");
   if (deleteOlderVersions) {
     core4.info("Deleting older versions ...");
