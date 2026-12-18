@@ -494,6 +494,105 @@ describe('main with an API key', () => {
     expect(axios.delete as jest.Mock).toHaveBeenCalledTimes(2)
   })
 
+  it('should delete rejected versions before creating the new one', async () => {
+    mockInputs({ deleteInvalidVersions: 'true' })
+    mockCleanUpload()
+    ;(axios.get as jest.Mock).mockResolvedValueOnce({
+      data: [
+        {
+          id: 113,
+          version: '1.1.18',
+          state: 'invalid',
+          created_at: '2026-12-18'
+        },
+        {
+          id: 112,
+          version: '1.1.17',
+          state: 'invalid',
+          created_at: '2026-12-17'
+        },
+        {
+          id: 111,
+          version: '1.1.16',
+          state: 'active',
+          created_at: '2026-12-01'
+        }
+      ]
+    })
+    ;(axios.delete as jest.Mock).mockResolvedValue({ data: '' })
+
+    await main.run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(axios.get as jest.Mock).toHaveBeenCalledWith(
+      `${API}/assets/123/versions`,
+      withKey
+    )
+    expect(axios.delete as jest.Mock).toHaveBeenCalledTimes(2)
+    expect(axios.delete as jest.Mock).toHaveBeenCalledWith(
+      `${API}/assets/123/versions/113`,
+      withKey
+    )
+    expect(axios.delete as jest.Mock).toHaveBeenCalledWith(
+      `${API}/assets/123/versions/112`,
+      withKey
+    )
+    // The live version stays.
+    expect(axios.delete as jest.Mock).not.toHaveBeenCalledWith(
+      `${API}/assets/123/versions/111`,
+      withKey
+    )
+    // Both deletes happen before the version is created.
+    const firstPost = Math.min(
+      ...(axios.post as jest.Mock).mock.invocationCallOrder
+    )
+    const lastDelete = Math.max(
+      ...(axios.delete as jest.Mock).mock.invocationCallOrder
+    )
+    expect(lastDelete).toBeLessThan(firstPost)
+    expect(axios.post as jest.Mock).toHaveBeenCalledTimes(3)
+  })
+
+  it('should upload anyway when a rejected version cannot be deleted', async () => {
+    mockInputs({ deleteInvalidVersions: 'true' })
+    mockCleanUpload()
+    ;(axios.get as jest.Mock).mockResolvedValueOnce({
+      data: [
+        {
+          id: 112,
+          version: '1.1.17',
+          state: 'invalid',
+          created_at: '2026-12-17'
+        }
+      ]
+    })
+    ;(axios.delete as jest.Mock).mockRejectedValueOnce(
+      portalError(
+        400,
+        { code: 'SOMETHING_ELSE' },
+        `${API}/assets/123/versions/112`
+      )
+    )
+
+    await main.run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining('Could not delete rejected version 1.1.17')
+    )
+    expect(axios.post as jest.Mock).toHaveBeenCalledTimes(3)
+  })
+
+  it('should not look for rejected versions unless asked to', async () => {
+    mockCleanUpload()
+
+    await main.run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(axios.get as jest.Mock).not.toHaveBeenCalled()
+    expect(axios.delete as jest.Mock).not.toHaveBeenCalled()
+  })
+
   it('should find the asset by name across pages', async () => {
     mockInputs({ assetId: '', assetName: 'my-asset' })
     ;(axios.get as jest.Mock)

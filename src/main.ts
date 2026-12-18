@@ -78,6 +78,13 @@ export async function run(): Promise<void> {
       return
     }
 
+    if (core.getInput('deleteInvalidVersions').toLowerCase() === 'true') {
+      core.warning(
+        'deleteInvalidVersions needs the Portal API key; the cookie path ' +
+          'does not read version states, so no rejected version is deleted.'
+      )
+    }
+
     const executablePath = await preparePuppeteer()
 
     browser = await puppeteer.launch({
@@ -276,6 +283,8 @@ async function runWithApiKey(apiKey: string): Promise<void> {
   const skipUpload = core.getInput('skipUpload').toLowerCase() === 'true'
   const deleteOlderVersions =
     core.getInput('deleteOlderVersions').toLowerCase() === 'true'
+  const deleteInvalidVersions =
+    core.getInput('deleteInvalidVersions').toLowerCase() === 'true'
 
   const maxRetries = parseInt(core.getInput('maxRetries'))
 
@@ -312,6 +321,12 @@ async function runWithApiKey(apiKey: string): Promise<void> {
 
   if (assetName) {
     assetId = await portal.findAssetIdByName(apiKey, assetName, maxRetries)
+  }
+
+  // Before the version is created: that request is the one the portal refuses
+  // with MAX_VERSIONS_REACHED once rejected versions fill the asset.
+  if (deleteInvalidVersions) {
+    await deleteRejectedVersions(apiKey, assetId, maxRetries)
   }
 
   zipPath = await getZipPath(assetName, zipPath, makeZip)
@@ -391,6 +406,57 @@ async function runWithApiKey(apiKey: string): Promise<void> {
     }
   }
   report('stage', 'done')
+}
+
+/**
+ * Deletes every version the portal rejected (state `invalid`).
+ *
+ * A rejected version can never be downloaded, yet it still takes one of the
+ * asset's version slots. The prune after an upload would clear it, but that
+ * prune only runs after an upload clears escrow, so an asset whose uploads keep
+ * being rejected fills up and the next create answers MAX_VERSIONS_REACHED
+ * (tstudio_cayo_tunnel, 2026-12-18: 1.1.17 and 1.1.18 rejected, 1.1.19 refused).
+ * Deleting a rejected version does not free its version string; the portal
+ * keeps that reserved.
+ *
+ * Nothing here fails the release. A version that cannot be listed or deleted
+ * is logged as a warning and the upload goes ahead: if a slot is free it
+ * succeeds, and if not, the create request says so in the portal's own words.
+ * @param apiKey the account's Portal API key
+ * @param assetId asset id
+ * @param maxRetries attempts per portal request
+ */
+async function deleteRejectedVersions(
+  apiKey: string,
+  assetId: string,
+  maxRetries: number
+): Promise<void> {
+  let rejected: { id: number; version: string }[]
+  try {
+    const versions = await portal.listVersions(apiKey, assetId, maxRetries)
+    rejected = versions.filter(v => v.state === 'invalid')
+  } catch (error) {
+    core.warning(
+      `Could not list the versions to delete rejected ones: ${error instanceof Error ? error.message : String(error)}`
+    )
+    return
+  }
+
+  if (rejected.length === 0) {
+    core.info('No rejected versions on the portal.')
+    return
+  }
+
+  for (const v of rejected) {
+    core.info(`Deleting rejected version ${v.version} (id ${v.id}) ...`)
+    try {
+      await portal.deleteVersion(apiKey, assetId, v.id, maxRetries)
+    } catch (error) {
+      core.warning(
+        `Could not delete rejected version ${v.version} (id ${v.id}): ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+  }
 }
 
 /**

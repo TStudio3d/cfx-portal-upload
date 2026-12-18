@@ -54,6 +54,15 @@ inputs:
     description: 'Delete older versions of the asset after upload'
     required: false
     default: false
+  deleteInvalidVersions:
+    description:
+      'Before creating the new version, delete every version the portal rejected
+      (state invalid). Customers can never download a rejected version, but it
+      still counts towards the portal limit of versions per asset, and the prune
+      after an upload never runs while uploads keep being rejected, so without
+      this an asset ends at MAX_VERSIONS_REACHED. Portal API key only.'
+    required: false
+    default: false
   keepVersions:
     description:
       'How many newest versions to keep when deleteOlderVersions is true

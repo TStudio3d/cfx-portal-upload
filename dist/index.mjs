@@ -119609,6 +119609,11 @@ async function run() {
       await runWithApiKey(apiKey);
       return;
     }
+    if (core4.getInput("deleteInvalidVersions").toLowerCase() === "true") {
+      core4.warning(
+        "deleteInvalidVersions needs the Portal API key; the cookie path does not read version states, so no rejected version is deleted."
+      );
+    }
     const executablePath3 = await preparePuppeteer();
     browser = await puppeteer_default.launch({
       headless: true,
@@ -119739,6 +119744,7 @@ async function runWithApiKey(apiKey) {
   const makeZip = core4.getInput("makeZip").toLowerCase() === "true";
   const skipUpload = core4.getInput("skipUpload").toLowerCase() === "true";
   const deleteOlderVersions = core4.getInput("deleteOlderVersions").toLowerCase() === "true";
+  const deleteInvalidVersions = core4.getInput("deleteInvalidVersions").toLowerCase() === "true";
   const maxRetries = parseInt(core4.getInput("maxRetries"));
   if (isNaN(maxRetries)) {
     throw new Error("Invalid max retries. Must be a number.");
@@ -119765,6 +119771,9 @@ async function runWithApiKey(apiKey) {
   const version = await getFxManifestVersion(zipPath);
   if (assetName) {
     assetId = await findAssetIdByName(apiKey, assetName, maxRetries);
+  }
+  if (deleteInvalidVersions) {
+    await deleteRejectedVersions(apiKey, assetId, maxRetries);
   }
   zipPath = await getZipPath(assetName, zipPath, makeZip);
   const discord = releaseLogFromInputs({
@@ -119830,6 +119839,32 @@ async function runWithApiKey(apiKey) {
     }
   }
   report("stage", "done");
+}
+async function deleteRejectedVersions(apiKey, assetId, maxRetries) {
+  let rejected;
+  try {
+    const versions = await listVersions(apiKey, assetId, maxRetries);
+    rejected = versions.filter((v2) => v2.state === "invalid");
+  } catch (error2) {
+    core4.warning(
+      `Could not list the versions to delete rejected ones: ${error2 instanceof Error ? error2.message : String(error2)}`
+    );
+    return;
+  }
+  if (rejected.length === 0) {
+    core4.info("No rejected versions on the portal.");
+    return;
+  }
+  for (const v2 of rejected) {
+    core4.info(`Deleting rejected version ${v2.version} (id ${v2.id}) ...`);
+    try {
+      await deleteVersion(apiKey, assetId, v2.id, maxRetries);
+    } catch (error2) {
+      core4.warning(
+        `Could not delete rejected version ${v2.version} (id ${v2.id}): ${error2 instanceof Error ? error2.message : String(error2)}`
+      );
+    }
+  }
 }
 async function uploadZipWithApiKey(apiKey, zipPath, assetId, beta, version, changelog, maxRetries) {
   report("stage", "create-version");
